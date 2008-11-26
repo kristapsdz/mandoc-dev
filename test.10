@@ -1,0 +1,14 @@
+.\" This
+.\" is
+.\" a test of
+.\"
+.\" just blank
+.\" space.
+.\"
+.Dd $Mdocdate: November 26 2008 $
+.Dt mdocml 1
+.Os
+.Sh FIRST
+.Ss FIRST_SUB
+.Sh SECOND
+.Ss SECOND_SUB
