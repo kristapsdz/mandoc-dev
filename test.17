@@ -1,0 +1,27 @@
+.\" This
+.\" is
+.\" a test of
+.\"
+.\" just blank
+.\" space.
+.\"
+.Dd $Mdocdate: November 26 2008 $
+.Dt mdocml 1
+.Os
+.Sh NAME
+.Fd 
+.Ft int
+.Fo res_mkquery
+.Fc
+.Ft int
+.Fo res_mkquery
+.Fa "int op"
+.Fa "char *dname"
+.Fa "int class"
+.Fa "int type"
+.Fa "char *data"
+.Fa "int datalen"
+.Fa "struct rrec *newrr"
+.Fa "char *buf"
+.Fa "int buflen"
+.Fc
