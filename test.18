@@ -1,0 +1,8 @@
+.Dd $Mdocdate: November 27 2008 $
+.Dt SLEEP 1
+.Os
+.Bl
+.It
+Something.
+.El
+.Sh DIAGNOSTICS
