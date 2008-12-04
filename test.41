@@ -1,0 +1,8 @@
+.Dd $Mdocdate: December 4 2008 $
+.Dt TEST 1
+.Os
+.Fn fetch char\ *str
+.Pp
+.Fn fetch "char *str"
+.Pp
+.Fn fetch char *str
