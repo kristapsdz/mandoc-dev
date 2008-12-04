@@ -1,4 +1,8 @@
 .Dd $Mdocdate: December 4 2008 $
 .Dt SLEEP 1
 .Os
-\*(ga \*(Pi
+\*(gafoo \*(Pibar
+\*qbaz
+foo\(embar\(enbaz
+.Sh This\eais not right.
+That\-is\\not right eitherasdf
