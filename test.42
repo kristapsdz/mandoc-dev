@@ -1,0 +1,4 @@
+.Dd $Mdocdate: December 6 2008 $
+.Dt SLEEP 1
+.Os
+.Ex -std cat
