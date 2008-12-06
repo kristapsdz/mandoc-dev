@@ -1,10 +1,11 @@
-.Dd $Mdocdate: December 2 2008 $
+.Dd $Mdocdate: December 6 2008 $
 .Dt SLEEP 1
 .Os
 Hello, there.
 .Sm on
 Hello, there.
-.Sm off and
+.Sm off 
+and
 Hello, there.
 .Sm on
 .Op Fl b Ar directory

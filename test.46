@@ -1,0 +1,7 @@
+.Dd $Mdocdate: December 6 2008 $
+.Dt TEST 1
+.Os
+.Sh HELLO
+This is a reference to
+.Sx HELLO ,
+spoken of earlier.

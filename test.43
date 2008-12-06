@@ -1,0 +1,25 @@
+.Dd $Mdocdate: December 6 2008 $
+.Dt TEST 1
+.Os
+.Op
+.Op Fl k
+.Pp
+.Op Fl k ) .
+.Pp
+.Op Fl k Ar kookfile
+.Pp
+.Op Fl k Ar kookfile ,
+.Pp
+.Op Ar objfil Op Ar corfil
+.Pp
+.Op Fl c Ar objfil Op Ar corfil ,
+.Pp
+.Op word1 word2
+.Pp
+.Pp
+What is
+.Oo
+.Op Fl k Ar kilobytes
+.Op Fl i Ar interval
+.Op Fl c Ar count
+.Oc
