@@ -1,0 +1,15 @@
+.Dd $Mdocdate: December 7 2008 $
+.Dt TEST 1
+.Os
+.Sh NAME
+.Ar
+.Pp
+.Ar file1
+.Pp
+.Ar file1 .
+.Pp
+.Ar file1 file2
+.Pp
+.Ar f1 f2 f3 :
+.Pp
+.Ar file ) ) ,
