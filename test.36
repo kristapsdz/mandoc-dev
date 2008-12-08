@@ -1,6 +1,7 @@
-.Dd $Mdocdate: December 2 2008 $
+.Dd $Mdocdate: December 8 2008 $
 .Dt SLEEP 1
 .Os
+.Sh NAME
 Hello, there.
 .Sm foo
 Hello, there.

@@ -5,10 +5,10 @@
 .\" just blank
 .\" space.
 .\"
-.Dd $Mdocdate: November 26 2008 $
+.Dd $Mdocdate: December 8 2008 $
 .Dt mdocml 1
 .Os
-.Sh FIRST
+.Sh NAME
 .Ss FIRST_SUB
 .Pp FIRST_PARAGRAPH
 .Sh SECOND

@@ -1,0 +1,11 @@
+.Dd $Mdocdate: December 8 2008 $
+.Dt TEST 1
+.Os
+.Sh NAME
+.Xr mdoc 10
+.Pp
+.Xr mdoc 1
+.Pp
+.Xr mdoc ,
+Or something.
+.Xr mdoc 4p .

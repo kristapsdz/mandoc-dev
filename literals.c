@@ -1,4 +1,4 @@
-/* $Id: literals.c,v 1.2 2008/12/08 12:46:28 kristaps Exp $ */
+/* $Id: literals.c,v 1.3 2008/12/08 16:29:57 kristaps Exp $ */
 /*
  * Copyright (c) 2008 Kristaps Dzonsons <kristaps@kth.se>
  *
@@ -88,7 +88,13 @@ ml_literal(int tok, const int *argc,
 		assert(ROFF_ARGMAX == *argc);
 		if (NULL == *morep)
 			return("AT&amp;T UNIX");
-		if (0 == strcmp(*morep, "v6"))
+		if (0 == strcmp(*morep, "v1"))
+			return("Version 1 AT&amp;T UNIX");
+		else if (0 == strcmp(*morep, "v2")) 
+			return("Version 2 AT&amp;T UNIX");
+		else if (0 == strcmp(*morep, "v3")) 
+			return("Version 3 AT&amp;T UNIX");
+		else if (0 == strcmp(*morep, "v6")) 
 			return("Version 6 AT&amp;T UNIX");
 		else if (0 == strcmp(*morep, "v7")) 
 			return("Version 7 AT&amp;T UNIX");

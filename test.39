@@ -1,6 +1,7 @@
-.Dd $Mdocdate: December 4 2008 $
+.Dd $Mdocdate: December 8 2008 $
 .Dt SLEEP 1
 .Os
+.Sh NAME
 \*(gafoo \*(Pibar
 \*qbaz
 foo\(embar\(enbaz
