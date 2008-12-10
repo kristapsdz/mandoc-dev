@@ -1,4 +1,4 @@
-/* $Id: ml.c,v 1.8 2008/12/09 17:09:12 kristaps Exp $ */
+/* $Id: ml.c,v 1.9 2008/12/10 00:58:15 kristaps Exp $ */
 /*
  * Copyright (c) 2008 Kristaps Dzonsons <kristaps@kth.se>
  *
@@ -20,7 +20,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "private.h"
 #include "ml.h"
 
 #ifdef __linux__
