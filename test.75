@@ -1,0 +1,13 @@
+.Dd $Mdocdate: December 23 2008 $
+.Dt TEST 1 URM
+.Os
+.Sh NAME
+Something.
+.Bd -ragged
+.Bl -enum
+.It
+Hello    you        
+.Ar      strange
+     there.
+.El
+.Ed
