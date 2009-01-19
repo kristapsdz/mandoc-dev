@@ -1,8 +1,0 @@
-.Dd $Mdocdate: December 6 2008 $
-.Dt TEST 1
-.Os
-.Sh NAME
-Something
-.Ox
-something else
-.Ox 4.0 .

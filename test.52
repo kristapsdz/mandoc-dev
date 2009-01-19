@@ -1,6 +1,0 @@
-.Dd $Mdocdate: December 9 2008 $
-.Dt TEST 1
-.Os
-.Sh NAME
-.St -susv2 hello
-.St -xsh5 hello

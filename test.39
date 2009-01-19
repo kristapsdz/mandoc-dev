@@ -1,9 +1,0 @@
-.Dd $Mdocdate: December 8 2008 $
-.Dt SLEEP 1
-.Os
-.Sh NAME
-\*(gafoo \*(Pibar
-\*qbaz
-foo\(embar\(enbaz
-.Sh This\eais not right.
-That\-is\\not right eitherasdf

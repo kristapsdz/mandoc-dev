@@ -1,7 +1,0 @@
-.Dd $Mdocdate: December 7 2008 $
-.Dt TEST 1
-.Os
-.Sh NAME
-.Pa Foo ; bar .
-.Qq Foo ; bar .
-.Op Foo ; bar .
