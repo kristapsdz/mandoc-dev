@@ -1,0 +1,4 @@
+.Dd $Mdocdate: January 20 2009 $
+.Dt test 1 ;
+.Os
+.Sh NAME
