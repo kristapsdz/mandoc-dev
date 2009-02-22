@@ -1,4 +1,4 @@
-.\" $Id: mdocterm.1,v 1.1 2009/02/21 21:00:06 kristaps Exp $
+.\" $Id: mdocterm.1,v 1.2 2009/02/22 11:23:19 kristaps Exp $
 .\"
 .\" Copyright (c) 2009 Kristaps Dzonsons <kristaps@kth.se>
 .\"
@@ -16,7 +16,7 @@
 .\" TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 .\" PERFORMANCE OF THIS SOFTWARE.
 .\"
-.Dd $Mdocdate: February 21 2009 $
+.Dd $Mdocdate: February 22 2009 $
 .Dt mdocmterm 1
 .Os
 .\" SECTION
@@ -64,6 +64,7 @@ which may be
 for stdin.
 .El
 .\" PARAGRAPH
+.Pp
 The
 .Nm
 utility is a formatting front-end for
@@ -94,6 +95,11 @@ To display this manual page:
 .\" PARAGRAPH
 .Pp
 .D1 % mdocmterm \-Wall,error mdocmterm.1 
+.\" PARAGRAPH
+.Pp
+To pipe a manual page to the pager:
+.Pp
+.D1 % mdocterm mdocterm.1 | less -R
 .\" SECTION
 .Sh SEE ALSO
 .Xr mdoctree 1 ,
