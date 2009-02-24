@@ -1,4 +1,4 @@
-/* $Id: mdoc.h,v 1.33 2009/02/23 09:33:34 kristaps Exp $ */
+/* $Id: mdoc.h,v 1.34 2009/02/24 12:20:52 kristaps Exp $ */
 /*
  * Copyright (c) 2008 Kristaps Dzonsons <kristaps@kth.se>
  *
@@ -363,8 +363,6 @@ struct	mdoc_block {
 
 /* In-line element node. */
 struct	mdoc_elem {
-	size_t		  sz;
-	char		**args;
 	size_t		  argc;
 	struct mdoc_arg	 *argv;
 };
