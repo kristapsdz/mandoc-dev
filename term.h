@@ -1,4 +1,4 @@
-/* $Id: term.h,v 1.17 2009/03/04 13:57:35 kristaps Exp $ */
+/* $Id: term.h,v 1.18 2009/03/04 14:13:05 kristaps Exp $ */
 /*
  * Copyright (c) 2008 Kristaps Dzonsons <kristaps@kth.se>
  *
@@ -62,7 +62,9 @@ enum	tsym {
 	TERMSYM_HYPHEN =	33,
 	TERMSYM_SPACE =		34,
 	TERMSYM_PERIOD =	35,
-	TERMSYM_BREAK =		36
+	TERMSYM_BREAK =		36,
+	TERMSYM_LANGLE =	37,
+	TERMSYM_RANGLE =	38
 };
 
 
