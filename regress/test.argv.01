@@ -1,0 +1,7 @@
+.Dd $Mdocdate: March 5 2009 $
+.Dt test 1
+.Os
+.Sh NAME
+.Nd bar
+.Sh DESCRIPTION
+.Ex -std
