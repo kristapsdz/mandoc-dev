@@ -1,4 +1,4 @@
-/* $Id: validate.c,v 1.75 2009/03/08 20:50:12 kristaps Exp $ */
+/* $Id: validate.c,v 1.76 2009/03/08 20:57:35 kristaps Exp $ */
 /*
  * Copyright (c) 2008 Kristaps Dzonsons <kristaps@kth.se>
  *
@@ -299,6 +299,7 @@ const	struct valids mdoc_valids[MDOC_MAX] = {
 	{ NULL, posts_notext },			/* Ud */
 	{ pres_lb, posts_lb },			/* Lb */
 	{ NULL, NULL },				/* Lb */
+	{ NULL, posts_pp },			/* Pp */ 
 };
 
 
