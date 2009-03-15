@@ -1,4 +1,4 @@
-.\" $Id: mdoclint.1,v 1.3 2009/03/09 13:04:01 kristaps Exp $
+.\" $Id: mdoclint.1,v 1.4 2009/03/15 07:08:52 kristaps Exp $
 .\"
 .\" Copyright (c) 2009 Kristaps Dzonsons <kristaps@kth.se>
 .\"
@@ -16,7 +16,7 @@
 .\" TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 .\" PERFORMANCE OF THIS SOFTWARE.
 .\"
-.Dd $Mdocdate: March 9 2009 $
+.Dd $Mdocdate: March 15 2009 $
 .Dt mdoclint 1
 .Os
 .\" SECTION
@@ -29,7 +29,7 @@
 .Op Fl vV
 .Op Fl f Ns Ar options...
 .Op Fl W Ns Ar err...
-.Op Ar infile
+.Op Ar infile...
 .\" SECTION
 .Sh DESCRIPTION
 The
@@ -71,7 +71,10 @@ Read input from
 .Ar infile ,
 which may be 
 .Dq \-
-for stdin.
+for stdin.  If multiple 
+.Ar infile
+arguments are specified, each is processed and the system will exit on
+the first failure.
 .El
 .\" PARAGRAPH
 .Pp
