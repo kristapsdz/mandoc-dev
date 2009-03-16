@@ -1,6 +1,6 @@
-	/* $Id: mdoclint.c,v 1.3 2009/03/15 07:08:52 kristaps Exp $ */
+/* $Id: mdoclint.c,v 1.4 2009/03/16 23:37:28 kristaps Exp $ */
 /*
- * Copyright (c) 2008 Kristaps Dzonsons <kristaps@kth.se>
+ * Copyright (c) 2008, 2009 Kristaps Dzonsons <kristaps@openbsd.org>
  *
  * Permission to use, copy, modify, and distribute this software for any
  * purpose with or without fee is hereby granted, provided that the
