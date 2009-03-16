@@ -1,7 +1,0 @@
-.Dd $Mdocdate: January 21 2009 $
-.Dt
-.Os
-.Sh NAME
-.Nm name
-.Fl
-.Nd description
