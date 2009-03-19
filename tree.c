@@ -1,4 +1,4 @@
-/* $Id: tree.c,v 1.8 2009/03/19 16:17:27 kristaps Exp $ */
+/* $Id: tree.c,v 1.9 2009/03/19 16:20:37 kristaps Exp $ */
 /*
  * Copyright (c) 2008, 2009 Kristaps Dzonsons <kristaps@openbsd.org>
  *
@@ -26,6 +26,7 @@
 static	void	tree_body(const struct mdoc_node *, int);
 
 
+/* ARGSUSED */
 int
 tree_run(void *arg, const struct mdoc *mdoc)
 {
