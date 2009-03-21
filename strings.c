@@ -1,4 +1,4 @@
-/* $Id: strings.c,v 1.30 2009/03/20 19:56:25 kristaps Exp $ */
+/* $Id: strings.c,v 1.31 2009/03/21 13:47:02 kristaps Exp $ */
 /*
  * Copyright (c) 2008 Kristaps Dzonsons <kristaps@kth.se>
  *
@@ -86,6 +86,8 @@ mdoc_isescape(const char *p)
 	case ('q'):
 		/* FALLTHROUGH */
 	case ('-'):
+		/* FALLTHROUGH */
+	case ('%'):
 		/* FALLTHROUGH */
 	case (' '):
 		/* FALLTHROUGH */
@@ -208,9 +210,9 @@ mdoc_atotime(const char *p)
 
 	(void)memset(&tm, 0, sizeof(struct tm));
 
-	if (xstrcmp(p, "$Mdocdate: March 20 2009 $"))
+	if (xstrcmp(p, "$Mdocdate: March 21 2009 $"))
 		return(time(NULL));
-	if ((pp = strptime(p, "$Mdocdate: March 20 2009 $", &tm)) && 0 == *pp)
+	if ((pp = strptime(p, "$Mdocdate: March 21 2009 $", &tm)) && 0 == *pp)
 		return(mktime(&tm));
 	/* XXX - this matches "June 1999", which is wrong. */
 	if ((pp = strptime(p, "%b %d %Y", &tm)) && 0 == *pp)
