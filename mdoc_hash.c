@@ -1,4 +1,4 @@
-/* $Id: hash.c,v 1.11 2009/03/16 23:37:28 kristaps Exp $ */
+/* $Id: mdoc_hash.c,v 1.1 2009/03/23 14:22:11 kristaps Exp $ */
 /*
  * Copyright (c) 2008, 2009 Kristaps Dzonsons <kristaps@openbsd.org>
  *
@@ -23,7 +23,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "private.h"
+#include "libmdoc.h"
 
 /*
  * Routines for the perfect-hash hashtable used by the parser to look up

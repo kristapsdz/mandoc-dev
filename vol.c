@@ -1,4 +1,4 @@
-/* $Id: vol.c,v 1.1 2009/03/16 22:19:19 kristaps Exp $ */
+/* $Id: vol.c,v 1.2 2009/03/23 14:22:11 kristaps Exp $ */
 /*
  * Copyright (c) 2009 Kristaps Dzonsons <kristaps@openbsd.org>
  *
@@ -19,7 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "private.h"
+#include "libmdoc.h"
 
 #define LINE(x, y) \
 	if (0 == strcmp(p, x)) return(y);
