@@ -1,4 +1,4 @@
-/* $Id: libman.h,v 1.4 2009/03/25 15:17:49 kristaps Exp $ */
+/* $Id: libman.h,v 1.5 2009/03/25 15:36:05 kristaps Exp $ */
 /*
  * Copyright (c) 2009 Kristaps Dzonsons <kristaps@openbsd.org>
  *
@@ -52,6 +52,8 @@ void		  man_hash_free(void *);
 int		  man_macroend(struct man *);
 int		  man_vwarn(struct man *, int, int, const char *, ...);
 int		  man_verr(struct man *, int, int, const char *, ...);
+int		  man_valid_post(struct man *);
+int		  man_action_post(struct man *);
 
 __END_DECLS
 
