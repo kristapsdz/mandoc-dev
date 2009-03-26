@@ -1,4 +1,4 @@
-/* $Id: libman.h,v 1.6 2009/03/25 21:03:13 kristaps Exp $ */
+/* $Id: libman.h,v 1.7 2009/03/26 14:38:11 kristaps Exp $ */
 /*
  * Copyright (c) 2009 Kristaps Dzonsons <kristaps@openbsd.org>
  *
@@ -33,6 +33,7 @@ struct	man {
 	int		 pflags;
 	int		 flags;
 #define	MAN_HALT	(1 << 0)
+#define	MAN_NLINE	(1 << 1)
 	enum man_next	 next;
 	struct man_node	*last;
 	struct man_node	*first;
