@@ -1,4 +1,4 @@
-/* $Id: terminal.c,v 1.12 2009/03/26 16:47:13 kristaps Exp $ */
+/* $Id: term.c,v 1.71 2009/03/31 13:50:19 kristaps Exp $ */
 /*
  * Copyright (c) 2008, 2009 Kristaps Dzonsons <kristaps@openbsd.org>
  *

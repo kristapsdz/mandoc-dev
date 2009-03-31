@@ -1,4 +1,4 @@
-/* $Id: man_macro.c,v 1.10 2009/03/27 14:56:15 kristaps Exp $ */
+/* $Id: man_macro.c,v 1.11 2009/03/31 13:50:19 kristaps Exp $ */
 /*
  * Copyright (c) 2008, 2009 Kristaps Dzonsons <kristaps@openbsd.org>
  *
@@ -19,7 +19,6 @@
 #include <assert.h>
 #include <ctype.h>
 #include <stdlib.h>
-#include <stdio.h>
 #include <string.h>
 
 #include "libman.h"
