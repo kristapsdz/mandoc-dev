@@ -1,4 +1,4 @@
-/* $Id: man.c,v 1.13 2009/03/27 14:56:15 kristaps Exp $ */
+/* $Id: man.c,v 1.14 2009/04/02 06:51:44 kristaps Exp $ */
 /*
  * Copyright (c) 2008, 2009 Kristaps Dzonsons <kristaps@openbsd.org>
  *
@@ -32,7 +32,7 @@ const	char *const __man_macronames[MAN_MAX] = {
 	"IP",		"HP",		"SM",		"SB",
 	"BI",		"IB",		"BR",		"RB",
 	"R",		"B",		"I",		"IR",
-	"RI",		"br"
+	"RI",		"br",		"na"
 	};
 
 const	char * const *man_macronames = __man_macronames;
