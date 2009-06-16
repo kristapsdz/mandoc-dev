@@ -1,4 +1,4 @@
-/*	$Id: man_macro.c,v 1.15 2009/06/10 20:18:43 kristaps Exp $ */
+/*	$Id: man_macro.c,v 1.16 2009/06/16 19:55:28 kristaps Exp $ */
 /*
  * Copyright (c) 2008, 2009 Kristaps Dzonsons <kristaps@kth.se>
  *
@@ -28,7 +28,7 @@ static	int		 man_args(struct man *, int,
 				int *, char *, char **);
 
 static	int man_flags[MAN_MAX] = {
-	0, /* __ */
+	0, /* br */
 	0, /* TH */
 	0, /* SH */
 	0, /* SS */
@@ -49,7 +49,6 @@ static	int man_flags[MAN_MAX] = {
 	FL_NLINE, /* I */
 	FL_NLINE, /* IR */
 	FL_NLINE, /* RI */
-	0, /* br */
 	0, /* na */
 	FL_NLINE, /* i */
 };
