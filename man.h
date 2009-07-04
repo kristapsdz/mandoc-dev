@@ -1,4 +1,4 @@
-/*	$Id: man.h,v 1.14 2009/06/18 10:32:00 kristaps Exp $ */
+/*	$Id: man.h,v 1.15 2009/07/04 09:01:55 kristaps Exp $ */
 /*
  * Copyright (c) 2009 Kristaps Dzonsons <kristaps@kth.se>
  *
@@ -76,6 +76,7 @@ struct	man_node {
 
 #define	MAN_IGN_MACRO	 (1 << 0)
 #define	MAN_IGN_CHARS	 (1 << 1)
+#define	MAN_IGN_ESCAPE	 (1 << 2)
 
 extern	const char *const *man_macronames;
 
