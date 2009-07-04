@@ -1,4 +1,4 @@
-/*	$Id: mdoc_validate.c,v 1.18 2009/07/04 09:01:55 kristaps Exp $ */
+/*	$Id: mdoc_validate.c,v 1.19 2009/07/04 10:41:29 kristaps Exp $ */
 /*
  * Copyright (c) 2008, 2009 Kristaps Dzonsons <kristaps@kth.se>
  *
@@ -56,7 +56,6 @@ enum	mwarn {
 	WNOWIDTH,
 	WMISSWIDTH,
 	WESCAPE,
-	WDEPCOL,
 	WWRONGMSEC,
 	WSECOOO,
 	WSECREP,
@@ -468,10 +467,6 @@ pwarn(struct mdoc *m, int line, int pos, enum mwarn type)
 		break;
 	case (WPROLOOO):
 		p = "prologue macros out-of-order";
-		c = WARN_COMPAT;
-		break;
-	case (WDEPCOL):
-		p = "deprecated column argument syntax";
 		c = WARN_COMPAT;
 		break;
 	case (WNOWIDTH):
