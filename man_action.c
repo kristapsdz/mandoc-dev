@@ -1,4 +1,4 @@
-/*	$Id: man_action.c,v 1.13 2009/06/18 10:53:58 kristaps Exp $ */
+/*	$Id: man_action.c,v 1.14 2009/07/24 20:22:24 kristaps Exp $ */
 /*
  * Copyright (c) 2008, 2009 Kristaps Dzonsons <kristaps@kth.se>
  *
@@ -59,6 +59,7 @@ const	struct actions man_actions[MAN_MAX] = {
 	{ NULL }, /* RI */
 	{ NULL }, /* na */
 	{ NULL }, /* i */
+	{ NULL }, /* sp */
 };
 
 

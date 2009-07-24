@@ -1,4 +1,4 @@
-/*	$Id: man_macro.c,v 1.17 2009/06/18 10:53:58 kristaps Exp $ */
+/*	$Id: man_macro.c,v 1.18 2009/07/24 20:22:24 kristaps Exp $ */
 /*
  * Copyright (c) 2008, 2009 Kristaps Dzonsons <kristaps@kth.se>
  *
@@ -51,6 +51,7 @@ static	int man_flags[MAN_MAX] = {
 	FL_NLINE, /* RI */
 	0, /* na */
 	FL_NLINE, /* i */
+	0, /* sp */
 };
 
 int
