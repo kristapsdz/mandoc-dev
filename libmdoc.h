@@ -1,4 +1,4 @@
-/*	$Id: libmdoc.h,v 1.22 2009/07/29 08:46:06 kristaps Exp $ */
+/*	$Id: libmdoc.h,v 1.23 2009/08/18 14:27:16 kristaps Exp $ */
 /*
  * Copyright (c) 2008, 2009 Kristaps Dzonsons <kristaps@kth.se>
  *
@@ -92,7 +92,6 @@ enum	merr {
 	EOPEN,
 	EQUOTPHR,
 	ENOCTX,
-	ESPACE,
 	ELIB,
 	MERRMAX
 };
