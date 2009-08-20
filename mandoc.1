@@ -1,4 +1,4 @@
-.\"	$Id: mandoc.1,v 1.30 2009/08/19 09:14:50 kristaps Exp $
+.\"	$Id: mandoc.1,v 1.31 2009/08/20 11:51:07 kristaps Exp $
 .\"
 .\" Copyright (c) 2009 Kristaps Dzonsons <kristaps@kth.se>
 .\"
@@ -14,7 +14,7 @@
 .\" ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 .\" OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 .\"
-.Dd $Mdocdate: August 19 2009 $
+.Dd $Mdocdate: August 20 2009 $
 .Dt MANDOC 1
 .Os
 .\" SECTION
@@ -257,6 +257,7 @@ To check over a large set of manuals:
 .Dl % mandoc \-Tlint \-fign-errors `find /usr/src -name \e*\e.[1-9]`
 .\" SECTION
 .Sh COMPATIBILITY
+.\" FIXME: libman `na' and `DT' have no effect.
 This section summarises
 .Nm
 compatibility with

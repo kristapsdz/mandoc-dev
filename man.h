@@ -1,4 +1,4 @@
-/*	$Id: man.h,v 1.18 2009/08/19 09:14:50 kristaps Exp $ */
+/*	$Id: man.h,v 1.19 2009/08/20 11:51:07 kristaps Exp $ */
 /*
  * Copyright (c) 2009 Kristaps Dzonsons <kristaps@kth.se>
  *
@@ -48,7 +48,8 @@
 #define	MAN_r		 26
 #define	MAN_RE		 27
 #define	MAN_RS		 28
-#define	MAN_MAX	 	 29
+#define	MAN_DT		 29
+#define	MAN_MAX	 	 30
 
 enum	man_type {
 	MAN_TEXT,
