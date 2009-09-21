@@ -1,4 +1,4 @@
-/*	$Id: html.c,v 1.44 2009/09/21 13:42:01 kristaps Exp $ */
+/*	$Id: html.c,v 1.45 2009/09/21 13:43:21 kristaps Exp $ */
 /*
  * Copyright (c) 2008, 2009 Kristaps Dzonsons <kristaps@kth.se>
  *
@@ -23,6 +23,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "chars.h"
 #include "mdoc.h"
