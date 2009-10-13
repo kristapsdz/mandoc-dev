@@ -1,4 +1,4 @@
-/*	$Id: tree.c,v 1.15 2009/09/16 09:41:24 kristaps Exp $ */
+/*	$Id: tree.c,v 1.16 2009/10/13 10:57:25 kristaps Exp $ */
 /*
  * Copyright (c) 2008, 2009 Kristaps Dzonsons <kristaps@kth.se>
  *
@@ -21,6 +21,7 @@
 
 #include "mdoc.h"
 #include "man.h"
+#include "main.h"
 
 static	void	print_mdoc(const struct mdoc_node *, int);
 static	void	print_man(const struct man_node *, int);
