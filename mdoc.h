@@ -1,4 +1,4 @@
-/*	$Id: mdoc.h,v 1.71 2009/10/24 05:52:13 kristaps Exp $ */
+/*	$Id: mdoc.h,v 1.72 2009/10/26 04:09:45 kristaps Exp $ */
 /*
  * Copyright (c) 2008, 2009 Kristaps Dzonsons <kristaps@kth.se>
  *
@@ -16,8 +16,6 @@
  */
 #ifndef MDOC_H
 #define MDOC_H
-
-#include <time.h>
 
 /*
  * This library implements a validating scanner/parser for ``mdoc'' roff
