@@ -1,3 +1,5 @@
+/* $Id: example.style.css,v 1.19 2009/11/16 09:52:47 kristaps Exp $ */
+
 div.body	{ font-family: monospace; 
 		  min-width: 580px; width: 580px; } /* Top-most div tag. */
 
