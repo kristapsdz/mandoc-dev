@@ -1,4 +1,4 @@
-/*	$Id: html.c,v 1.91 2009/11/16 08:46:58 kristaps Exp $ */
+/*	$Id: html.c,v 1.92 2010/01/01 17:14:27 kristaps Exp $ */
 /*
  * Copyright (c) 2008, 2009 Kristaps Dzonsons <kristaps@kth.se>
  *
@@ -14,6 +14,10 @@
  * ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
  */
+#ifdef HAVE_CONFIG_H
+#include "config.h"
+#endif
+
 #include <sys/types.h>
 
 #include <assert.h>
@@ -88,11 +92,6 @@ static	const char	*const htmlattrs[ATTR_MAX] = {
 	"id",
 	"summary",
 };
-
-#ifdef __linux__
-extern	int		  getsubopt(char **, char * const *, char **);
-#endif
-
 
 static	void		  print_spec(struct html *, const char *, size_t);
 static	void		  print_res(struct html *, const char *, size_t);
