@@ -1,4 +1,4 @@
-/*	$Id: term.h,v 1.52 2010/03/23 12:42:22 kristaps Exp $ */
+/*	$Id: term.h,v 1.53 2010/05/10 08:05:17 kristaps Exp $ */
 /*
  * Copyright (c) 2008, 2009 Kristaps Dzonsons <kristaps@kth.se>
  *
@@ -28,6 +28,8 @@ enum	termfont {
 	TERMFONT_BOLD,
 	TERMFONT_UNDER
 };
+
+#define	TERM_MAXMARGIN	  100000 /* FIXME */
 
 struct	termp {
 	size_t		  rmargin;	/* Current right margin. */
