@@ -1,4 +1,4 @@
-/*	$Id: libman.h,v 1.31 2010/04/08 07:53:01 kristaps Exp $ */
+/*	$Id: libman.h,v 1.32 2010/05/15 15:54:39 kristaps Exp $ */
 /*
  * Copyright (c) 2009 Kristaps Dzonsons <kristaps@kth.se>
  *
@@ -45,7 +45,6 @@ struct	man {
 
 enum	merr {
 	WNPRINT = 0,
-	WMSEC,
 	WDATE,
 	WLNSCOPE,
 	WLNSCOPE2,
