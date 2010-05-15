@@ -1,4 +1,4 @@
-/*	$Id: libmdoc.h,v 1.46 2010/05/15 08:54:04 schwarze Exp $ */
+/*	$Id: libmdoc.h,v 1.47 2010/05/15 16:24:37 kristaps Exp $ */
 /*
  * Copyright (c) 2008, 2009 Kristaps Dzonsons <kristaps@kth.se>
  *
@@ -80,7 +80,7 @@ enum	merr {
 	ENOLINE,
 	EPROLOOO,
 	EPROLREP,
-	EBADSEC,
+	EBADMSEC,
 	EFONT,
 	EBADDATE,
 	ENUMFMT,
