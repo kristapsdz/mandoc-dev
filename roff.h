@@ -1,6 +1,6 @@
-/*	$Id: roff.h,v 1.12 2010/05/15 07:52:11 kristaps Exp $ */
+/*	$Id: roff.h,v 1.13 2010/05/15 18:35:14 kristaps Exp $ */
 /*
- * Copyright (c) 2008, 2009 Kristaps Dzonsons <kristaps@bsd.lv>
+ * Copyright (c) 2010 Kristaps Dzonsons <kristaps@bsd.lv>
  *
  * Permission to use, copy, modify, and distribute this software for any
  * purpose with or without fee is hereby granted, provided that the above
@@ -18,9 +18,9 @@
 #define ROFF_H
 
 enum	rofferr {
-	ROFF_CONT,
-	ROFF_IGN,
-	ROFF_ERROR
+	ROFF_CONT, /* re-process line with libmdoc or libman */
+	ROFF_IGN, /* ignore line */
+	ROFF_ERR, /* badness */
 };
 
 __BEGIN_DECLS
@@ -28,7 +28,7 @@ __BEGIN_DECLS
 struct	roff;
 
 void	 	  roff_free(struct roff *);
-struct	roff	 *roff_alloc(void *);
+struct	roff	 *roff_alloc(mandocmsg, void *);
 void		  roff_reset(struct roff *);
 enum	rofferr	  roff_parseln(struct roff *, int, char **, size_t *);
 int		  roff_endparse(struct roff *);
