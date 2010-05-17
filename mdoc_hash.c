@@ -1,4 +1,4 @@
-/*	$Id: mdoc_hash.c,v 1.14 2010/05/08 07:30:19 kristaps Exp $ */
+/*	$Id: mdoc_hash.c,v 1.15 2010/05/17 22:11:42 kristaps Exp $ */
 /*
  * Copyright (c) 2008, 2009 Kristaps Dzonsons <kristaps@kth.se>
  *
@@ -27,6 +27,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "mandoc.h"
 #include "libmdoc.h"
 
 static	u_char		 table[27 * 12];
