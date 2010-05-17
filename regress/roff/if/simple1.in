@@ -1,4 +1,4 @@
-.Dd $Mdocdate: May 16 2010 $
+.Dd $Mdocdate: May 17 2010 $
 .Dt FOO 1
 .Os
 .Sh NAME
@@ -7,5 +7,5 @@
 .Sh DESCRIPTION
 123
 .\" Note this has no whitespace...
-.if t
+.if 0
 asdf
