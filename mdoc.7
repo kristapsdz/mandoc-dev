@@ -1,4 +1,4 @@
-.\"	$Id: mdoc.7,v 1.124 2010/06/07 12:20:07 kristaps Exp $
+.\"	$Id: mdoc.7,v 1.125 2010/06/12 10:09:19 kristaps Exp $
 .\"
 .\" Copyright (c) 2009 Kristaps Dzonsons <kristaps@bsd.lv>
 .\"
@@ -14,7 +14,7 @@
 .\" ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 .\" OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 .\"
-.Dd $Mdocdate: June 7 2010 $
+.Dd $Mdocdate: June 12 2010 $
 .Dt MDOC 7
 .Os
 .Sh NAME
@@ -2168,6 +2168,12 @@ Heirloom troff, the other significant troff implementation accepting
 \-mdoc, is similar to historic groff.
 .Pp
 .Bl -dash -compact
+.It
+groff supports a
+.Fl file Ar filename
+argument to
+.Sx \&Bd .
+mandoc does not.
 .It
 groff behaves inconsistently when encountering
 .Pf non- Sx \&Fa
