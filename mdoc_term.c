@@ -1,4 +1,4 @@
-/*	$Id: mdoc_term.c,v 1.157 2010/06/25 18:53:14 kristaps Exp $ */
+/*	$Id: mdoc_term.c,v 1.158 2010/06/26 15:36:37 kristaps Exp $ */
 /*
  * Copyright (c) 2008, 2009 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -30,6 +30,7 @@
 #include "mandoc.h"
 #include "out.h"
 #include "term.h"
+#include "regs.h"
 #include "mdoc.h"
 #include "chars.h"
 #include "main.h"
