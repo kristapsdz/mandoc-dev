@@ -1,4 +1,4 @@
-/*	$Id: mandoc.c,v 1.19 2010/06/19 20:46:28 kristaps Exp $ */
+/*	$Id: libmandoc.c,v 1.1 2010/07/05 20:00:55 kristaps Exp $ */
 /*
  * Copyright (c) 2008, 2009 Kristaps Dzonsons <kristaps@bsd.lv>
  *
