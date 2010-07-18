@@ -1,4 +1,4 @@
-/*	$Id: out.c,v 1.18 2010/07/18 22:55:06 kristaps Exp $ */
+/*	$Id: out.c,v 1.19 2010/07/18 23:06:18 kristaps Exp $ */
 /*
  * Copyright (c) 2009, 2010 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -220,6 +220,22 @@ a2roffdeco(enum roffdeco *d, const char **word, size_t *sz)
 		break;
 	case ('*'):
 		*d = DECO_RESERVED;
+		switch (wp[i++]) {
+		case ('('):
+			lim = 2;
+			break;
+		case ('['):
+			term = ']';
+			break;
+		default:
+			i--;
+			lim = 1;
+			break;
+		}
+		break;
+	case ('M'):
+		/* FALLTHROUGH */
+	case ('m'):
 		switch (wp[i++]) {
 		case ('('):
 			lim = 2;
