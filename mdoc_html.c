@@ -1,4 +1,4 @@
-/*	$Id: mdoc_html.c,v 1.96 2010/07/13 23:53:20 schwarze Exp $ */
+/*	$Id: mdoc_html.c,v 1.97 2010/07/19 11:06:31 kristaps Exp $ */
 /*
  * Copyright (c) 2008, 2009, 2010 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -1737,6 +1737,11 @@ mdoc_sp_pre(MDOC_ARGS)
 		len = 0;
 		break;
 	default:
+		assert(n->parent);
+		if ((NULL == n->next || NULL == n->prev) &&
+				(MDOC_Ss == n->parent->tok ||
+				 MDOC_Sh == n->parent->tok))
+			return(0);
 		len = 1;
 		break;
 	}
