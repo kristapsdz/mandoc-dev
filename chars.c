@@ -1,4 +1,4 @@
-/*	$Id: chars.c,v 1.29 2010/09/04 20:18:53 kristaps Exp $ */
+/*	$Id: chars.c,v 1.30 2010/09/15 13:10:30 kristaps Exp $ */
 /*
  * Copyright (c) 2009, 2010 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -40,7 +40,7 @@ struct	ln {
 #define CHARS_BOTH	 (CHARS_CHAR | CHARS_STRING)
 };
 
-#define	LINES_MAX	  362
+#define	LINES_MAX	  351
 
 #define CHAR(in, ch, code) \
 	{ NULL, (in), (ch), (code), CHARS_CHAR },
