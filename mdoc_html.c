@@ -1,4 +1,4 @@
-/*	$Id: mdoc_html.c,v 1.113 2010/11/29 13:02:47 kristaps Exp $ */
+/*	$Id: mdoc_html.c,v 1.114 2010/12/05 15:37:30 kristaps Exp $ */
 /*
  * Copyright (c) 2008, 2009, 2010 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -1330,6 +1330,10 @@ mdoc_bd_pre(MDOC_ARGS)
 		case (MDOC_sp):
 			/* FALLTHROUGH */
 		case (MDOC_Bl):
+			/* FALLTHROUGH */
+		case (MDOC_D1):
+			/* FALLTHROUGH */
+		case (MDOC_Dl):
 			/* FALLTHROUGH */
 		case (MDOC_Lp):
 			/* FALLTHROUGH */
