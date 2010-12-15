@@ -1,4 +1,4 @@
-/*	$Id: mdoc.h,v 1.105 2010/10/04 07:01:02 kristaps Exp $ */
+/*	$Id: mdoc.h,v 1.106 2010/12/15 14:52:16 kristaps Exp $ */
 /*
  * Copyright (c) 2008, 2009, 2010 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -283,7 +283,8 @@ enum	mdoc_list {
 	LIST_inset,
 	LIST_item,
 	LIST_ohang,
-	LIST_tag
+	LIST_tag,
+	LIST_MAX
 };
 
 /*
