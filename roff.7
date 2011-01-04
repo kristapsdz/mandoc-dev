@@ -1,4 +1,4 @@
-.\"	$Id: roff.7,v 1.21 2011/01/04 12:06:21 kristaps Exp $
+.\"	$Id: roff.7,v 1.22 2011/01/04 15:02:00 kristaps Exp $
 .\"
 .\" Copyright (c) 2010 Kristaps Dzonsons <kristaps@bsd.lv>
 .\" Copyright (c) 2010 Ingo Schwarze <schwarze@openbsd.org>
@@ -736,6 +736,11 @@ or
 .Cm \e=
 is specified, a line is drawn within the data field (i.e., terminating
 within the cell and not draw to the border).
+If the last cell of a line is
+.Cm T{ ,
+all subsequent lines are included as part of the cell until
+.Cm T}
+is specified on its own line.
 .Sh COMPATIBILITY
 This section documents compatibility between mandoc and other other
 .Nm
