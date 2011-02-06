@@ -1,4 +1,4 @@
-/*	$Id: man.h,v 1.51 2011/01/12 10:43:22 kristaps Exp $ */
+/*	$Id: man.h,v 1.52 2011/02/06 21:44:36 kristaps Exp $ */
 /*
  * Copyright (c) 2009, 2010 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -67,7 +67,8 @@ enum	man_type {
 	MAN_BLOCK,
 	MAN_HEAD,
 	MAN_BODY,
-	MAN_TBL
+	MAN_TBL,
+	MAN_EQN
 };
 
 /* 
