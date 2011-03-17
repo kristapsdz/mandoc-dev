@@ -1,4 +1,4 @@
-/*	$Id: man_validate.c,v 1.63 2011/03/07 01:35:51 schwarze Exp $ */
+/*	$Id: man_validate.c,v 1.64 2011/03/17 11:56:17 kristaps Exp $ */
 /*
  * Copyright (c) 2008, 2009, 2010, 2011 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2010 Ingo Schwarze <schwarze@openbsd.org>
@@ -223,9 +223,8 @@ check_text(CHKARGS)
 		if ('\t' == *p) {
 			if (MAN_LITERAL & m->flags)
 				continue;
-			if (man_pmsg(m, n->line, pos, MANDOCERR_BADTAB))
-				continue;
-			return(0);
+			man_pmsg(m, n->line, pos, MANDOCERR_BADTAB);
+			continue;
 		}
 
 		/* Check the special character. */
