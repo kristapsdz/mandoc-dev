@@ -1,4 +1,4 @@
-/*	$Id: eqn.c,v 1.3 2011/03/15 16:23:51 kristaps Exp $ */
+/*	$Id: eqn.c,v 1.4 2011/03/22 09:48:13 kristaps Exp $ */
 /*
  * Copyright (c) 2011 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -25,7 +25,6 @@
 #include <time.h>
 
 #include "mandoc.h"
-#include "roff.h"
 #include "libmandoc.h"
 #include "libroff.h"
 
