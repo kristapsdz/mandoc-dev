@@ -1,4 +1,4 @@
-/*	$Id: man.c,v 1.104 2011/03/20 16:02:05 kristaps Exp $ */
+/*	$Id: man.c,v 1.105 2011/03/22 14:33:05 kristaps Exp $ */
 /*
  * Copyright (c) 2008, 2009, 2010, 2011 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -26,6 +26,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "man.h"
 #include "mandoc.h"
 #include "libman.h"
 #include "libmandoc.h"
