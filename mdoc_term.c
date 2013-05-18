@@ -1,4 +1,4 @@
-/*	$Id: mdoc_term.c,v 1.245 2012/11/17 00:26:33 schwarze Exp $ */
+/*	$Id: mdoc_term.c,v 1.246 2013/05/18 17:47:47 schwarze Exp $ */
 /*
  * Copyright (c) 2008, 2009, 2010, 2011 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2010, 2012 Ingo Schwarze <schwarze@openbsd.org>
@@ -1756,7 +1756,8 @@ termp_xx_pre(DECL_ARGS)
 		pp = "UNIX";
 		break;
 	default:
-		break;
+		abort();
+		/* NOTREACHED */
 	}
 
 	term_word(p, pp);
