@@ -1,4 +1,4 @@
-/*	$Id: mdoc_validate.c,v 1.230 2014/07/07 16:12:20 schwarze Exp $ */
+/*	$Id: mdoc_validate.c,v 1.231 2014/07/29 13:58:18 schwarze Exp $ */
 /*
  * Copyright (c) 2008-2012 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2010-2014 Ingo Schwarze <schwarze@openbsd.org>
@@ -802,7 +802,7 @@ pre_bd(PRE_ARGS)
 
 		switch (argv->arg) {
 		case MDOC_Centred:
-			dt = DISP_centred;
+			dt = DISP_centered;
 			break;
 		case MDOC_Ragged:
 			dt = DISP_ragged;
