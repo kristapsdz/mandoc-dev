@@ -1,6 +1,6 @@
 #include "config.h"
 
-#ifdef HAVE_REALLOCARRAY
+#if HAVE_REALLOCARRAY
 
 int dummy;
 
