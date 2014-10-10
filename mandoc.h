@@ -1,6 +1,6 @@
-/*	$Id: mandoc.h,v 1.159 2014/10/10 08:44:24 kristaps Exp $ */
+/*	$Id: mandoc.h,v 1.160 2014/10/10 15:26:29 schwarze Exp $ */
 /*
- * Copyright (c) 2010, 2011 Kristaps Dzonsons <kristaps@bsd.lv>
+ * Copyright (c) 2010, 2011, 2014 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2010-2014 Ingo Schwarze <schwarze@openbsd.org>
  *
  * Permission to use, copy, modify, and distribute this software for any
