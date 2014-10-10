@@ -1,6 +1,6 @@
 ************************************************************************
 * Official mandoc TODO.
-* $Id: TODO,v 1.180 2014/10/06 18:35:49 schwarze Exp $
+* $Id: TODO,v 1.181 2014/10/10 08:44:24 kristaps Exp $
 ************************************************************************
 
 ************************************************************************
@@ -461,3 +461,9 @@ Several areas can be cleaned up to make mandoc even faster.  These are
    behaviour, which is not optimal.
  - Have Mac OSX systems automatically disable -static compilation of the
    CGI: -static isn't supported.
+
+************************************************************************
+* eqn missing features
+************************************************************************
+
+ - set, delim, fonts

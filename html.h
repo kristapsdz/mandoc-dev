@@ -1,4 +1,4 @@
-/*	$Id: html.h,v 1.64 2014/09/28 20:14:20 kristaps Exp $ */
+/*	$Id: html.h,v 1.65 2014/10/10 08:44:24 kristaps Exp $ */
 /*
  * Copyright (c) 2008, 2009, 2010, 2011 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -82,6 +82,7 @@ enum	htmlattr {
 	ATTR_CHARSET,
 	ATTR_OPEN,
 	ATTR_CLOSE,
+	ATTR_MATHVARIANT,
 	ATTR_MAX
 };
 
