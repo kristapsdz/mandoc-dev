@@ -1,4 +1,4 @@
-.\"	$Id: mandoc.3,v 1.33 2015/10/13 22:59:54 schwarze Exp $
+.\"	$Id: mandoc.3,v 1.34 2016/01/08 02:13:39 schwarze Exp $
 .\"
 .\" Copyright (c) 2009, 2010, 2011 Kristaps Dzonsons <kristaps@bsd.lv>
 .\" Copyright (c) 2010, 2013, 2014, 2015 Ingo Schwarze <schwarze@openbsd.org>
@@ -15,7 +15,7 @@
 .\" ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 .\" OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 .\"
-.Dd $Mdocdate: October 13 2015 $
+.Dd $Mdocdate: January 8 2016 $
 .Dt MANDOC 3
 .Os
 .Sh NAME
@@ -176,6 +176,9 @@ or
 .It
 parse it with
 .Fn mparse_readfd ;
+.It
+close it with
+.Xr close 2 ;
 .It
 retrieve the syntax tree with
 .Fn mparse_result ;
@@ -403,6 +406,8 @@ or
 Pass the associated filename in
 .Va fname .
 This function may be called multiple times with different parameters; however,
+.Xr close 2
+and
 .Fn mparse_reset
 should be invoked between parses.
 Declared in

@@ -1,4 +1,4 @@
-/*	$Id: demandoc.c,v 1.24 2015/10/22 22:06:43 schwarze Exp $ */
+/*	$Id: demandoc.c,v 1.25 2016/01/08 02:13:39 schwarze Exp $ */
 /*
  * Copyright (c) 2011 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -113,6 +113,7 @@ pmandoc(struct mparse *mp, int fd, const char *fn, int list)
 	int		 line, col;
 
 	mparse_readfd(mp, fd, fn);
+	close(fd);
 	mparse_result(mp, &man, NULL);
 	line = 1;
 	col = 0;
