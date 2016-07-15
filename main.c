@@ -1,4 +1,4 @@
-/*	$Id: main.c,v 1.269 2016/07/12 05:18:38 kristaps Exp $ */
+/*	$Id: main.c,v 1.270 2016/07/15 18:03:45 schwarze Exp $ */
 /*
  * Copyright (c) 2008-2012 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2010-2012, 2014-2016 Ingo Schwarze <schwarze@openbsd.org>
@@ -86,6 +86,9 @@ struct	curparse {
 	void		 *outdata;	/* data for output */
 	struct manoutput *outopts;	/* output options */
 };
+
+
+int			  mandocdb(int, char *[]);
 
 static	int		  fs_lookup(const struct manpaths *,
 				size_t ipath, const char *,
