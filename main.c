@@ -1,4 +1,4 @@
-/*	$Id: main.c,v 1.272 2016/07/15 19:33:01 schwarze Exp $ */
+/*	$Id: main.c,v 1.273 2016/07/19 13:36:13 schwarze Exp $ */
 /*
  * Copyright (c) 2008-2012 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2010-2012, 2014-2016 Ingo Schwarze <schwarze@openbsd.org>
@@ -50,12 +50,6 @@
 #include "main.h"
 #include "manconf.h"
 #include "mansearch.h"
-
-#if !defined(__GNUC__) || (__GNUC__ < 2)
-# if !defined(lint)
-#  define __attribute__(x)
-# endif
-#endif /* !defined(__GNUC__) || (__GNUC__ < 2) */
 
 enum	outmode {
 	OUTMODE_DEF = 0,
