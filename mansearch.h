@@ -1,7 +1,7 @@
-/*	$Id: mansearch.h,v 1.25 2016/07/19 21:31:55 schwarze Exp $ */
+/*	$Id: mansearch.h,v 1.26 2016/07/20 00:23:14 schwarze Exp $ */
 /*
  * Copyright (c) 2012 Kristaps Dzonsons <kristaps@bsd.lv>
- * Copyright (c) 2013, 2014 Ingo Schwarze <schwarze@openbsd.org>
+ * Copyright (c) 2013, 2014, 2016 Ingo Schwarze <schwarze@openbsd.org>
  *
  * Permission to use, copy, modify, and distribute this software for any
  * purpose with or without fee is hereby granted, provided that the above
