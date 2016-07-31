@@ -1,6 +1,6 @@
 ************************************************************************
 * Official mandoc TODO.
-* $Id: TODO,v 1.219 2016/07/19 21:31:55 schwarze Exp $
+* $Id: TODO,v 1.220 2016/07/31 09:29:13 schwarze Exp $
 ************************************************************************
 
 Many issues are annotated for difficulty as follows:
@@ -527,16 +527,6 @@ are mere guesses, and some may be wrong.
     operate in batch mode
   in dig(1).
   loc **  exist **  algo **  size *  imp **
-
-************************************************************************
-* portability
-************************************************************************
-
-- systems having UTF-8 but not en_US.UTF-8
-  call locale(1) from ./configure, select a UTF-8-locale,
-  and use that for test-wchar.c and term_ascii.c
-  to Markus Waldeck  Sat, 18 Jul 2015 01:55:37 +0200
-  loc *  exist *  algo *  size *  imp *
 
 ************************************************************************
 * warning issues
