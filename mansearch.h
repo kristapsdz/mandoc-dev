@@ -1,4 +1,4 @@
-/*	$Id: mansearch.h,v 1.26 2016/07/20 00:23:14 schwarze Exp $ */
+/*	$Id: mansearch.h,v 1.27 2016/08/01 12:31:00 schwarze Exp $ */
 /*
  * Copyright (c) 2012 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2013, 2014, 2016 Ingo Schwarze <schwarze@openbsd.org>
@@ -16,9 +16,9 @@
  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
  */
 
-#define	MANDOC_DB	 "mandoc.new.db"
+#define	MANDOC_DB	 "mandoc.db"
 #define	MANDOCDB_MAGIC	 0x3a7d0cdb
-#define	MANDOCDB_VERSION 0  /* XXX Start counting in production. */
+#define	MANDOCDB_VERSION 1
 
 #define	MACRO_MAX	 36
 #define	KEY_Nd		 39
