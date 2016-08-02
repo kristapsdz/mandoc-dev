@@ -6,7 +6,7 @@ int dummy;
 
 #else
 
-/*	$Id: compat_fts.c,v 1.9 2015/03/18 19:29:48 schwarze Exp $	*/
+/*	$Id: compat_fts.c,v 1.10 2016/08/02 11:09:46 schwarze Exp $	*/
 /*	$OpenBSD: fts.c,v 1.50 2015/01/16 16:48:51 deraadt Exp $	*/
 
 /*-
@@ -67,6 +67,9 @@ static unsigned short	 fts_stat(FTS *, FTSENT *);
 #endif
 #ifndef	O_CLOEXEC
 #define	O_CLOEXEC	0
+#endif
+#ifndef	PATH_MAX
+#define	PATH_MAX	4096
 #endif
 
 #define	CLR(opt)	(sp->fts_options &= ~(opt))
