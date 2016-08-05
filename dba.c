@@ -1,4 +1,4 @@
-/*	$Id: dba.c,v 1.3 2016/07/29 15:29:32 schwarze Exp $ */
+/*	$Id: dba.c,v 1.4 2016/08/05 21:38:11 schwarze Exp $ */
 /*
  * Copyright (c) 2016 Ingo Schwarze <schwarze@openbsd.org>
  *
@@ -18,6 +18,7 @@
  * The interface is defined in "dba.h".
  */
 #include <sys/types.h>
+#include <endian.h>
 #include <errno.h>
 #include <stdint.h>
 #include <stdlib.h>
