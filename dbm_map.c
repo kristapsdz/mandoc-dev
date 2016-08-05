@@ -1,4 +1,4 @@
-/*	$Id: dbm_map.c,v 1.2 2016/07/20 00:23:14 schwarze Exp $ */
+/*	$Id: dbm_map.c,v 1.3 2016/08/05 23:15:08 schwarze Exp $ */
 /*
  * Copyright (c) 2016 Ingo Schwarze <schwarze@openbsd.org>
  *
@@ -24,7 +24,13 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 
+#if HAVE_ENDIAN
 #include <endian.h>
+#elif HAVE_SYS_ENDIAN
+#include <sys/endian.h>
+#elif HAVE_NTOHL
+#include <arpa/inet.h>
+#endif
 #if HAVE_ERR
 #include <err.h>
 #endif
