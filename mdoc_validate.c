@@ -1,4 +1,4 @@
-/*	$Id: mdoc_validate.c,v 1.306 2016/08/11 10:47:16 schwarze Exp $ */
+/*	$Id: mdoc_validate.c,v 1.307 2016/08/11 11:39:46 schwarze Exp $ */
 /*
  * Copyright (c) 2008-2012 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2010-2016 Ingo Schwarze <schwarze@openbsd.org>
@@ -887,7 +887,8 @@ post_display(POST_ARGS)
 	switch (n->type) {
 	case ROFFT_BODY:
 		if (n->end != ENDBODY_NOT) {
-			if (n->tok == MDOC_Bd && n->parent->args == NULL)
+			if (n->tok == MDOC_Bd &&
+			    n->body->parent->args == NULL)
 				roff_node_delete(mdoc, n);
 		} else if (n->child == NULL)
 			mandoc_msg(MANDOCERR_BLK_EMPTY, mdoc->parse,
