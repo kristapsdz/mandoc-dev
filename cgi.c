@@ -1,4 +1,4 @@
-/*	$Id: cgi.c,v 1.137 2016/08/10 18:39:23 schwarze Exp $ */
+/*	$Id: cgi.c,v 1.138 2016/08/18 09:02:34 schwarze Exp $ */
 /*
  * Copyright (c) 2011, 2012 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2014, 2015, 2016 Ingo Schwarze <schwarze@usta.de>
@@ -338,6 +338,7 @@ resp_copy(const char *filename)
 		fflush(stdout);
 		while ((sz = read(fd, buf, sizeof(buf))) > 0)
 			write(STDOUT_FILENO, buf, sz);
+		close(fd);
 	}
 }
 
