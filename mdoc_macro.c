@@ -1,4 +1,4 @@
-/*	$Id: mdoc_macro.c,v 1.207 2016/08/11 13:30:25 schwarze Exp $ */
+/*	$Id: mdoc_macro.c,v 1.208 2016/08/20 15:58:21 schwarze Exp $ */
 /*
  * Copyright (c) 2008-2012 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2010, 2012-2015 Ingo Schwarze <schwarze@openbsd.org>
@@ -1459,7 +1459,7 @@ phrase_ta(MACRO_PROT_ARGS)
 			continue;
 		if (n->tok == MDOC_It && n->type == ROFFT_BODY)
 			body = n;
-		if (n->tok == MDOC_Bl)
+		if (n->tok == MDOC_Bl && n->end == ENDBODY_NOT)
 			break;
 	}
 
