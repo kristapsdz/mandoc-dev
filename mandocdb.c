@@ -1,4 +1,4 @@
-/*	$Id: mandocdb.c,v 1.227 2016/08/17 20:46:56 schwarze Exp $ */
+/*	$Id: mandocdb.c,v 1.228 2016/08/22 16:15:26 schwarze Exp $ */
 /*
  * Copyright (c) 2011, 2012 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2011-2016 Ingo Schwarze <schwarze@openbsd.org>
@@ -448,10 +448,10 @@ mandocdb(int argc, char *argv[])
 			if (nodb == 0)
 				dbprune(dba);
 		} else {
-			/*
-			 * Database missing or corrupt.
-			 * Recreate from scratch.
-			 */
+			/* Database missing or corrupt. */
+			say(MANDOC_DB,
+			    "%s: Automatically recreating from scratch",
+			    strerror(errno));
 			exitcode = (int)MANDOCLEVEL_OK;
 			op = OP_DEFAULT;
 			if (0 == treescan())
