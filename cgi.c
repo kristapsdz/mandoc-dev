@@ -1,4 +1,4 @@
-/*	$Id: cgi.c,v 1.139 2016/09/01 15:07:24 schwarze Exp $ */
+/*	$Id: cgi.c,v 1.140 2016/09/03 21:24:56 schwarze Exp $ */
 /*
  * Copyright (c) 2011, 2012 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2014, 2015, 2016 Ingo Schwarze <schwarze@usta.de>
@@ -116,15 +116,15 @@ static	const char *const arch_names[] = {
     "amd64",       "alpha",       "armv7",
     "hppa",        "i386",        "landisk",
     "loongson",    "luna88k",     "macppc",      "mips64",
-    "octeon",      "sgi",         "socppc",
-    "sparc64",     "zaurus",
+    "octeon",      "sgi",         "socppc",      "sparc64",
     "amiga",       "arc",         "armish",      "arm32",
     "atari",       "aviion",      "beagle",      "cats",
     "hppa64",      "hp300",
     "ia64",        "mac68k",      "mvme68k",     "mvme88k",
     "mvmeppc",     "palm",        "pc532",       "pegasos",
     "pmax",        "powerpc",     "solbourne",   "sparc",
-    "sun3",        "vax",         "wgrisc",      "x68k"
+    "sun3",        "vax",         "wgrisc",      "x68k",
+    "zaurus"
 };
 static	const int arch_MAX = sizeof(arch_names) / sizeof(char *);
 
