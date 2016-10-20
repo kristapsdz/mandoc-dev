@@ -1,4 +1,4 @@
-/*	$Id: dbm_map.c,v 1.5 2016/08/30 21:37:24 schwarze Exp $ */
+/*	$Id: dbm_map.c,v 1.6 2016/10/20 16:12:56 schwarze Exp $ */
 /*
  * Copyright (c) 2016 Ingo Schwarze <schwarze@openbsd.org>
  *
@@ -100,7 +100,7 @@ dbm_map(const char *fname)
 	}
 	max_offset = be32toh(*dbm_getint(3)) + sizeof(int32_t);
 	if (st.st_size != max_offset) {
-		warnx("dbm_map(%s): Inconsistent file size %llu (expected %d)",
+		warnx("dbm_map(%s): Inconsistent file size %lld (expected %d)",
 		    fname, st.st_size, max_offset);
 		errno = EFTYPE;
 		goto fail;
