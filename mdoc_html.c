@@ -1,4 +1,4 @@
-/*	$Id: mdoc_html.c,v 1.242 2017/01/09 12:48:58 schwarze Exp $ */
+/*	$Id: mdoc_html.c,v 1.243 2017/01/10 12:53:07 schwarze Exp $ */
 /*
  * Copyright (c) 2008-2011, 2014 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2014, 2015, 2016, 2017 Ingo Schwarze <schwarze@openbsd.org>
@@ -376,6 +376,9 @@ print_mdoc_node(MDOC_ARGS)
 {
 	int		 child;
 	struct tag	*t;
+
+	if (n->flags & NODE_NOPRT)
+		return;
 
 	child = 1;
 	t = h->tags.head;
