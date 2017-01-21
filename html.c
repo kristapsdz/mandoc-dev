@@ -1,4 +1,4 @@
-/*	$Id: html.c,v 1.199 2017/01/19 16:59:30 schwarze Exp $ */
+/*	$Id: html.c,v 1.200 2017/01/21 02:29:57 schwarze Exp $ */
 /*
  * Copyright (c) 2008-2011, 2014 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2011-2015, 2017 Ingo Schwarze <schwarze@openbsd.org>
@@ -176,10 +176,6 @@ print_gen_head(struct html *h)
 	print_text(h, "td.head-rtitle, td.foot-os { text-align: right; }");
 	print_endline(h);
 	print_text(h, "td.head-vol { text-align: center; }");
-	print_endline(h);
-	print_text(h, "table.foot td { width: 50%; }");
-	print_endline(h);
-	print_text(h, "table.head td { width: 33%; }");
 	print_endline(h);
 	print_text(h, "div.Pp { margin: 1ex 0ex; }");
 	print_tagq(h, t);
