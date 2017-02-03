@@ -1,4 +1,4 @@
-/*	$Id: read.c,v 1.158 2017/01/28 23:30:08 schwarze Exp $ */
+/*	$Id: read.c,v 1.159 2017/02/03 17:56:59 schwarze Exp $ */
 /*
  * Copyright (c) 2008, 2009, 2010, 2011 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2010-2017 Ingo Schwarze <schwarze@openbsd.org>
@@ -837,6 +837,7 @@ mparse_reset(struct mparse *curp)
 
 	free(curp->sodest);
 	curp->sodest = NULL;
+	curp->gzip = 0;
 }
 
 void
