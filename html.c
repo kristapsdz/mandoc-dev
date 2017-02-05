@@ -1,4 +1,4 @@
-/*	$Id: html.c,v 1.205 2017/02/05 18:15:39 schwarze Exp $ */
+/*	$Id: html.c,v 1.206 2017/02/05 19:29:19 schwarze Exp $ */
 /*
  * Copyright (c) 2008-2011, 2014 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2011-2015, 2017 Ingo Schwarze <schwarze@openbsd.org>
@@ -76,6 +76,7 @@ static	const struct htmldata htmltags[TAG_MAX] = {
 	{"dt",		HTML_NLAROUND},
 	{"dd",		HTML_NLAROUND | HTML_INDENT},
 	{"pre",		HTML_NLALL | HTML_NOINDENT},
+	{"cite",	0},
 	{"b",		0},
 	{"i",		0},
 	{"code",	0},
