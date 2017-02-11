@@ -1,4 +1,4 @@
-$Id: NEWS,v 1.17 2017/02/11 14:11:17 schwarze Exp $
+$Id: NEWS,v 1.18 2017/02/11 15:47:16 schwarze Exp $
 
 This file lists the most important changes in the mdocml.bsd.lv distribution.
 
@@ -48,6 +48,8 @@ Changes in version 1.14.1, released on February XXX, 2017
    by stray block end macros in nested blocks of mismatching type.
  * man(1): Fix NULL dereference when the first of multiple pages
    shown was preformatted.
+ * mdoc(7): Fix syntax tree corruption leading to NULL dereference
+   caused by partial implicit macros inside .Bl -column table cells.
  * mdoc(7): Fix syntax tree corruption leading to NULL dereference
    for macro sequences like .Bl .Bl .It Bo .El .It.
  * mdoc(7): Fix syntax tree corruption leading to NULL dereference
