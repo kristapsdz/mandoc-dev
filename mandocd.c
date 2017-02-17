@@ -1,4 +1,4 @@
-/*	$Id: mandocd.c,v 1.4 2017/02/08 16:11:41 schwarze Exp $ */
+/*	$Id: mandocd.c,v 1.5 2017/02/17 14:31:52 schwarze Exp $ */
 /*
  * Copyright (c) 2017 Michael Stapelberg <stapelberg@debian.org>
  * Copyright (c) 2017 Ingo Schwarze <schwarze@openbsd.org>
@@ -49,7 +49,7 @@ enum	outt {
 
 static	void	  process(struct mparse *, enum outt, void *);
 static	int	  read_fds(int, int *);
-static	void	  usage(void) __attribute__((noreturn));
+static	void	  usage(void) __attribute__((__noreturn__));
 
 
 #define NUM_FDS 3
