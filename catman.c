@@ -1,4 +1,4 @@
-/*	$Id: catman.c,v 1.20 2017/02/17 14:31:52 schwarze Exp $ */
+/*	$Id: catman.c,v 1.21 2017/02/18 12:24:24 schwarze Exp $ */
 /*
  * Copyright (c) 2017 Michael Stapelberg <stapelberg@debian.org>
  * Copyright (c) 2017 Ingo Schwarze <schwarze@openbsd.org>
@@ -40,10 +40,6 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
-
-#ifndef O_DIRECTORY
-#define O_DIRECTORY 0
-#endif
 
 int	 process_manpage(int, int, const char *);
 int	 process_tree(int, int);
