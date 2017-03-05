@@ -1,4 +1,4 @@
-.\"	$Id: regress.pl.1,v 1.1 2017/02/08 03:02:13 schwarze Exp $
+.\"	$Id: regress.pl.1,v 1.2 2017/03/05 19:57:39 schwarze Exp $
 .\"
 .\" Copyright (c) 2017 Ingo Schwarze <schwarze@openbsd.org>
 .\"
@@ -14,7 +14,7 @@
 .\" ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 .\" OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 .\"
-.Dd $Mdocdate: February 8 2017 $
+.Dd $Mdocdate: March 5 2017 $
 .Dt REGRESS.PL 1
 .Os
 .Sh NAME
@@ -60,7 +60,7 @@ Any additional arguments modify the way the tests are run.
 The default is
 .Cm all .
 The following modifiers are available:
-.Bl -tag -width verbose
+.Bl -tag -width markdown
 .It Cm all
 Run all kinds of subtests.
 This implies all other modifiers except
@@ -84,6 +84,10 @@ warning and error output.
 .It Cm man
 Run subtests for
 .Fl T Cm man
+output mode.
+.It Cm markdown
+Run subtests for
+.Fl T Cm markdown
 output mode.
 .It Cm utf8
 Run subtests for
