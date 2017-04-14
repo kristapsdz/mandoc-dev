@@ -1,4 +1,4 @@
-/*	$Id: mdoc_man.c,v 1.105 2017/03/04 21:41:29 schwarze Exp $ */
+/*	$Id: mdoc_man.c,v 1.106 2017/04/14 18:25:04 schwarze Exp $ */
 /*
  * Copyright (c) 2011-2017 Ingo Schwarze <schwarze@openbsd.org>
  *
@@ -1474,8 +1474,8 @@ pre_lk(DECL_ARGS)
 			print_word(descr->string);
 			descr = descr->next;
 		}
-		print_word(":");
 		font_pop();
+		print_word(":");
 	}
 
 	font_push('B');
