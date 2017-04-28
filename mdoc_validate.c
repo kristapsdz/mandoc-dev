@@ -1,4 +1,4 @@
-/*	$Id: mdoc_validate.c,v 1.320 2017/04/24 23:06:18 schwarze Exp $ */
+/*	$Id: mdoc_validate.c,v 1.321 2017/04/28 16:25:11 schwarze Exp $ */
 /*
  * Copyright (c) 2008-2012 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2010-2017 Ingo Schwarze <schwarze@openbsd.org>
@@ -2015,6 +2015,9 @@ post_ignpar(POST_ARGS)
 	struct roff_node *np;
 
 	switch (mdoc->last->type) {
+	case ROFFT_BLOCK:
+		post_prevpar(mdoc);
+		return;
 	case ROFFT_HEAD:
 		post_hyph(mdoc);
 		return;
