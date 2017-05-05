@@ -1,4 +1,4 @@
-/*	$Id: mdoc_validate.c,v 1.324 2017/05/05 02:06:19 schwarze Exp $ */
+/*	$Id: mdoc_validate.c,v 1.325 2017/05/05 13:17:55 schwarze Exp $ */
 /*
  * Copyright (c) 2008-2012 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2010-2017 Ingo Schwarze <schwarze@openbsd.org>
@@ -230,7 +230,6 @@ static	const v_post __mdoc_valids[MDOC_MAX - MDOC_Dd] = {
 	post_par,	/* sp */
 	NULL,		/* %U */
 	NULL,		/* Ta */
-	NULL,		/* ll */
 };
 static	const v_post *const mdoc_valids = __mdoc_valids - MDOC_Dd;
 
