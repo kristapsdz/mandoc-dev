@@ -1,4 +1,4 @@
-/*	$Id: roff.h,v 1.46 2017/05/05 15:17:32 schwarze Exp $	*/
+/*	$Id: roff.h,v 1.47 2017/05/07 17:31:45 schwarze Exp $	*/
 /*
  * Copyright (c) 2008, 2009, 2010, 2011 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2013, 2014, 2015, 2017 Ingo Schwarze <schwarze@openbsd.org>
@@ -70,6 +70,7 @@ enum	roff_tok {
 	ROFF_ft,
 	ROFF_ll,
 	ROFF_sp,
+	ROFF_ta,
 	ROFF_MAX,
 	ROFF_ab,
 	ROFF_ad,
@@ -271,7 +272,6 @@ enum	roff_tok {
 	ROFF_sv,
 	ROFF_sy,
 	ROFF_T_,
-	ROFF_ta,
 	ROFF_tc,
 	ROFF_TE,
 	ROFF_TH,
