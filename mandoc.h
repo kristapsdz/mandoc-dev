@@ -1,4 +1,4 @@
-/*	$Id: mandoc.h,v 1.216 2017/05/16 19:06:30 schwarze Exp $ */
+/*	$Id: mandoc.h,v 1.217 2017/05/30 19:30:38 schwarze Exp $ */
 /*
  * Copyright (c) 2010, 2011, 2014 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2010-2017 Ingo Schwarze <schwarze@openbsd.org>
@@ -45,6 +45,8 @@ enum	mandocerr {
 	MANDOCERR_OK,
 
 	MANDOCERR_STYLE, /* ===== start of style suggestions ===== */
+
+	MANDOCERR_MACRO_USELESS, /* useless macro: macro */
 
 	MANDOCERR_WARNING, /* ===== start of warnings ===== */
 
