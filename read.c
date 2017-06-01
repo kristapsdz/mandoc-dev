@@ -1,4 +1,4 @@
-/*	$Id: read.c,v 1.167 2017/05/31 15:31:00 schwarze Exp $ */
+/*	$Id: read.c,v 1.168 2017/06/01 15:25:39 schwarze Exp $ */
 /*
  * Copyright (c) 2008, 2009, 2010, 2011 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2010-2017 Ingo Schwarze <schwarze@openbsd.org>
@@ -90,6 +90,7 @@ static	const char * const	mandocerrs[MANDOCERR_MAX] = {
 
 	"useless macro",
 	"consider using OS macro",
+	"description line ends with a full stop",
 
 	"generic warning",
 
