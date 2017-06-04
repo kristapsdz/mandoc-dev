@@ -1,4 +1,4 @@
-/*	$Id: mdoc_man.c,v 1.116 2017/05/30 16:31:29 schwarze Exp $ */
+/*	$Id: mdoc_man.c,v 1.117 2017/06/04 22:44:15 schwarze Exp $ */
 /*
  * Copyright (c) 2011-2017 Ingo Schwarze <schwarze@openbsd.org>
  *
@@ -127,6 +127,7 @@ static	void	  print_node(DECL_ARGS);
 static	const void_fp roff_manacts[ROFF_MAX] = {
 	pre_br,
 	pre_ft,
+	pre_onearg,
 	pre_onearg,
 	pre_sp,
 	pre_ta,
