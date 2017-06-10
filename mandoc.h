@@ -1,4 +1,4 @@
-/*	$Id: mandoc.h,v 1.226 2017/06/08 18:11:22 schwarze Exp $ */
+/*	$Id: mandoc.h,v 1.227 2017/06/10 01:48:53 schwarze Exp $ */
 /*
  * Copyright (c) 2010, 2011, 2014 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2010-2017 Ingo Schwarze <schwarze@openbsd.org>
@@ -51,6 +51,7 @@ enum	mandocerr {
 	MANDOCERR_ER_ORDER, /* errnos out of order: Er ... */
 	MANDOCERR_ER_REP, /* duplicate errno: Er ... */
 	MANDOCERR_ND_DOT, /* description line ends with a full stop */
+	MANDOCERR_DELIM, /* no blank before trailing delimiter: macro ... */
 
 	MANDOCERR_WARNING, /* ===== start of warnings ===== */
 
