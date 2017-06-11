@@ -1,4 +1,4 @@
-/*	$Id: read.c,v 1.174 2017/06/10 01:48:53 schwarze Exp $ */
+/*	$Id: read.c,v 1.175 2017/06/11 17:16:51 schwarze Exp $ */
 /*
  * Copyright (c) 2008, 2009, 2010, 2011 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2010-2017 Ingo Schwarze <schwarze@openbsd.org>
@@ -94,6 +94,7 @@ static	const char * const	mandocerrs[MANDOCERR_MAX] = {
 	"duplicate errno",
 	"description line ends with a full stop",
 	"no blank before trailing delimiter",
+	"function name without markup",
 
 	"generic warning",
 
