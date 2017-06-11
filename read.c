@@ -1,4 +1,4 @@
-/*	$Id: read.c,v 1.175 2017/06/11 17:16:51 schwarze Exp $ */
+/*	$Id: read.c,v 1.176 2017/06/11 19:37:01 schwarze Exp $ */
 /*
  * Copyright (c) 2008, 2009, 2010, 2011 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2010-2017 Ingo Schwarze <schwarze@openbsd.org>
@@ -88,6 +88,9 @@ static	const char * const	mandocerrs[MANDOCERR_MAX] = {
 
 	"generic style suggestion",
 
+	"Mdocdate found",
+	"Mdocdate missing",
+	"legacy man(7) date format",
 	"useless macro",
 	"consider using OS macro",
 	"errnos out of order",
