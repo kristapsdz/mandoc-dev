@@ -1,4 +1,4 @@
-/*	$Id: roff.h,v 1.54 2017/06/14 22:51:25 schwarze Exp $	*/
+/*	$Id: roff.h,v 1.55 2017/06/17 22:43:15 schwarze Exp $	*/
 /*
  * Copyright (c) 2008, 2009, 2010, 2011 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2013, 2014, 2015, 2017 Ingo Schwarze <schwarze@openbsd.org>
@@ -534,6 +534,7 @@ struct	roff_meta {
 	char		 *name;    /* Leading manual name. */
 	char		 *date;    /* Normalized date. */
 	int		  hasbody; /* Document is not empty. */
+	int		  rcsids;  /* Bits indexed by enum mdoc_os. */
 	enum mdoc_os	  os_e;    /* Operating system. */
 };
 
