@@ -1,4 +1,4 @@
-/*	$Id: html.h,v 1.85 2017/05/04 22:16:09 schwarze Exp $ */
+/*	$Id: html.h,v 1.86 2017/06/23 02:32:12 schwarze Exp $ */
 /*
  * Copyright (c) 2008-2011, 2014 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2017 Ingo Schwarze <schwarze@openbsd.org>
@@ -51,6 +51,7 @@ enum	htmltag {
 	TAG_MATH,
 	TAG_MROW,
 	TAG_MI,
+	TAG_MN,
 	TAG_MO,
 	TAG_MSUP,
 	TAG_MSUB,
