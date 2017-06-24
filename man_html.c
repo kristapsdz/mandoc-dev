@@ -1,4 +1,4 @@
-/*	$Id: man_html.c,v 1.143 2017/06/08 12:54:58 schwarze Exp $ */
+/*	$Id: man_html.c,v 1.144 2017/06/24 14:38:32 schwarze Exp $ */
 /*
  * Copyright (c) 2008-2012, 2014 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2013, 2014, 2015, 2017 Ingo Schwarze <schwarze@openbsd.org>
@@ -26,6 +26,7 @@
 #include <string.h>
 
 #include "mandoc_aux.h"
+#include "mandoc.h"
 #include "roff.h"
 #include "man.h"
 #include "out.h"
