@@ -1,4 +1,4 @@
-# $Id: configure.local.example,v 1.31 2017/06/12 19:05:47 schwarze Exp $
+# $Id: configure.local.example,v 1.32 2017/07/01 09:47:30 schwarze Exp $
 #
 # Copyright (c) 2014, 2015, 2016, 2017 Ingo Schwarze <schwarze@openbsd.org>
 #
@@ -61,6 +61,11 @@ UTF8_LOCALE=en_US.UTF-8
 # trees by default.
 
 MANPATH_DEFAULT="/usr/share/man:/usr/X11R6/man:/usr/local/man"
+
+# Validation of cross references with mandoc -Tlint only looks
+# for manual pages in the following directories:
+
+MANPATH_BASE="/usr/share/man:/usr/X11R6/man"
 
 # In manual pages written in the mdoc(7) language, the operating system
 # version is displayed in the page footer line.  If an operating system
