@@ -1,4 +1,4 @@
-/*	$Id: read.c,v 1.185 2017/07/02 15:31:59 schwarze Exp $ */
+/*	$Id: read.c,v 1.186 2017/07/03 13:40:19 schwarze Exp $ */
 /*
  * Copyright (c) 2008, 2009, 2010, 2011 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2010-2017 Ingo Schwarze <schwarze@openbsd.org>
@@ -118,6 +118,7 @@ static	const char * const	mandocerrs[MANDOCERR_MAX] = {
 	"unknown manual section",
 	"missing date, using today's date",
 	"cannot parse date, using it verbatim",
+	"date in the future, using it anyway",
 	"missing Os macro, using \"\"",
 	"duplicate prologue macro",
 	"late prologue macro",
