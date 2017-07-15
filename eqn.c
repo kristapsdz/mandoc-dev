@@ -1,4 +1,4 @@
-/*	$Id: eqn.c,v 1.77 2017/07/14 18:18:26 schwarze Exp $ */
+/*	$Id: eqn.c,v 1.78 2017/07/15 16:26:17 schwarze Exp $ */
 /*
  * Copyright (c) 2011, 2014 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2014, 2015, 2017 Ingo Schwarze <schwarze@openbsd.org>
@@ -717,7 +717,7 @@ next_tok:
 			parent->bottom = mandoc_strdup("\\[ul]");
 			break;
 		case EQN_TOK_BAR:
-			parent->top = mandoc_strdup("\\[rl]");
+			parent->top = mandoc_strdup("\\[rn]");
 			break;
 		case EQN_TOK_DOT:
 			parent->top = mandoc_strdup("\\[a.]");
