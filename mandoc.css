@@ -1,4 +1,4 @@
-/* $Id: mandoc.css,v 1.20 2017/07/15 16:35:52 schwarze Exp $ */
+/* $Id: mandoc.css,v 1.21 2017/07/15 17:29:31 schwarze Exp $ */
 /*
  * Standard style sheet for mandoc(1) -Thtml and man.cgi(8).
  */
@@ -93,7 +93,7 @@ dd.It-diag {	margin-left: 0ex; }
 b.It-diag {	font-style: normal; }
 dl.Bl-hang { }
 dt.It-hang { }
-dd.It-hang {	margin-left: 5ex; }
+dd.It-hang {	margin-left: 10.2ex; }
 dl.Bl-inset { }
 dt.It-inset { }
 dd.It-inset {	margin-left: 0ex; }
