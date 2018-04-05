@@ -1,4 +1,4 @@
-/*	$Id: mdoc_man.c,v 1.124 2018/04/05 08:47:16 schwarze Exp $ */
+/*	$Id: mdoc_man.c,v 1.125 2018/04/05 22:05:08 schwarze Exp $ */
 /*
  * Copyright (c) 2011-2017 Ingo Schwarze <schwarze@openbsd.org>
  *
@@ -1408,7 +1408,7 @@ pre_it(DECL_ARGS)
 			if (bln->norm->Bl.type == LIST_diag)
 				print_line(".B \"", 0);
 			else
-				print_line(".R \"", 0);
+				print_line(".BR \\& \"", 0);
 			outflags &= ~MMAN_spc;
 			return 1;
 		case LIST_bullet:
