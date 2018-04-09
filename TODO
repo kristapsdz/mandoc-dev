@@ -1,6 +1,6 @@
 ************************************************************************
 * Official mandoc TODO.
-* $Id: TODO,v 1.248 2017/10/28 16:20:24 schwarze Exp $
+* $Id: TODO,v 1.249 2018/04/09 02:31:42 schwarze Exp $
 ************************************************************************
 
 Many issues are annotated for difficulty as follows:
@@ -86,10 +86,6 @@ are mere guesses, and some may be wrong.
   on the roff_res() level, it is hard to solve without the parser reorg.
   Found by naddy@ in devel/cutils cobfusc(1)  Mon, 16 Feb 2015 19:10:52 +0100
   loc ***  exist ***  algo ***  size **  imp *
-
-- using undefined strings or macros defines them to be empty
-  wl@  Mon, 14 Nov 2011 14:37:01 +0000
-  loc *  exist *  algo *  size *  imp *
 
 --- missing mdoc features ----------------------------------------------
 
