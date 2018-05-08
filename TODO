@@ -1,6 +1,6 @@
 ************************************************************************
 * Official mandoc TODO.
-* $Id: TODO,v 1.252 2018/04/24 13:30:59 schwarze Exp $
+* $Id: TODO,v 1.253 2018/05/08 21:42:34 schwarze Exp $
 ************************************************************************
 
 Many issues are annotated for difficulty as follows:
@@ -378,12 +378,6 @@ are mere guesses, and some may be wrong.
   loc *  exist **  algo **  size *  imp **
 
 --- HTML issues --------------------------------------------------------
-
-- replace "li.It-dash:before" with "ul.Bl-dash > li:before"
-  and get rid of the class="It-dash" in the <li>,
-  and similarly for other blocks
-  John Gardner <gardnerjohng at gmail dot com> 23 Apr 2018 13:17:16 +1000
-  loc **  exist **  algo *  size **  imp **
 
 - duplicate names generate duplicate href="#..." anchor attributes
   possibly use "#..._<N>" suffixes?
