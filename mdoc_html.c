@@ -1,4 +1,4 @@
-/*	$Id: mdoc_html.c,v 1.302 2018/05/21 00:30:23 schwarze Exp $ */
+/*	$Id: mdoc_html.c,v 1.303 2018/05/21 01:11:31 schwarze Exp $ */
 /*
  * Copyright (c) 2008-2011, 2014 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2014,2015,2016,2017,2018 Ingo Schwarze <schwarze@openbsd.org>
@@ -1463,7 +1463,7 @@ mdoc_ms_pre(MDOC_ARGS)
 
 	if ((id = cond_id(n)) != NULL)
 		print_otag(h, TAG_A, "chR", "permalink", id);
-	print_otag(h, TAG_B, "cTi", "Ms", id);
+	print_otag(h, TAG_SPAN, "cTi", "Ms", id);
 	free(id);
 	return 1;
 }
