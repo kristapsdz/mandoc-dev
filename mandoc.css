@@ -1,4 +1,4 @@
-/* $Id: mandoc.css,v 1.26 2018/05/09 00:46:10 schwarze Exp $ */
+/* $Id: mandoc.css,v 1.27 2018/05/21 00:00:37 schwarze Exp $ */
 /*
  * Standard style sheet for mandoc(1) -Thtml and man.cgi(8).
  */
@@ -171,7 +171,8 @@ code.Ic {	font-style: normal;
 code.Ev {	font-style: normal;
 		font-weight: normal;
 		font-family: monospace; }
-i.Pa {		font-weight: normal; }
+span.Pa {	font-style: italic;
+		font-weight: normal; }
 
 /* Semantic markup for function libraries. */
 
