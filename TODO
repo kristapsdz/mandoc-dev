@@ -1,6 +1,6 @@
 ************************************************************************
 * Official mandoc TODO.
-* $Id: TODO,v 1.256 2018/07/28 18:32:17 schwarze Exp $
+* $Id: TODO,v 1.257 2018/07/31 15:25:55 schwarze Exp $
 ************************************************************************
 
 Many issues are annotated for difficulty as follows:
@@ -541,6 +541,10 @@ are mere guesses, and some may be wrong.
 - mandoc_special does not really check the escape sequence,
   but just the overall format
   loc **  exist **  algo ***  size **  imp **
+
+- makewhatis -p complains about language subdirectories:
+  /usr/local/man//ru: Unknown directory part
+
 
 ************************************************************************
 * documentation issues
