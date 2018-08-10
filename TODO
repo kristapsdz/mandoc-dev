@@ -1,6 +1,6 @@
 ************************************************************************
 * Official mandoc TODO.
-* $Id: TODO,v 1.258 2018/08/06 14:16:30 schwarze Exp $
+* $Id: TODO,v 1.259 2018/08/10 04:41:25 schwarze Exp $
 ************************************************************************
 
 Many issues are annotated for difficulty as follows:
@@ -37,9 +37,6 @@ are mere guesses, and some may be wrong.
 ************************************************************************
 
 --- missing roff features ----------------------------------------------
-
-- .nop prints its arguments as text,
-  see groff(7) for an example
 
 - .ft CB selects constant-width bold font
   see groff_out(7) for examples
