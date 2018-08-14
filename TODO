@@ -1,6 +1,6 @@
 ************************************************************************
 * Official mandoc TODO.
-* $Id: TODO,v 1.262 2018/08/10 22:43:20 schwarze Exp $
+* $Id: TODO,v 1.263 2018/08/14 01:27:48 schwarze Exp $
 ************************************************************************
 
 Many issues are annotated for difficulty as follows:
@@ -171,9 +171,6 @@ are mere guesses, and some may be wrong.
 
 - .SY and .YS,
   used by many groff manual pages
-
-- preserve punctuation following .ME,
-  see ditroff(7) for an example
 
 - .TQ tagged paragraph continuation,
   see groff_diff(7) for examples
