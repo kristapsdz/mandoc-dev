@@ -1,4 +1,4 @@
-/*	$Id: man_macro.c,v 1.124 2018/08/14 01:27:48 schwarze Exp $ */
+/*	$Id: man_macro.c,v 1.125 2018/08/15 15:37:25 schwarze Exp $ */
 /*
  * Copyright (c) 2008, 2009, 2010, 2011 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2012-2015, 2017, 2018 Ingo Schwarze <schwarze@openbsd.org>
@@ -256,7 +256,7 @@ blk_close(MACRO_PROT_ARGS)
 
 	if (ctok == MAN_LP || ctok == MAN_PP || ctok == MAN_P) {
 		*pos = strlen(buf);
-		blk_imp(man, ctok, line, ppos, pos, buf);
+		blk_imp(man, ctok, cline, cpos, pos, buf);
 	}
 }
 
