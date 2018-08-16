@@ -1,6 +1,6 @@
 ************************************************************************
 * Official mandoc TODO.
-* $Id: TODO,v 1.264 2018/08/16 13:54:06 schwarze Exp $
+* $Id: TODO,v 1.265 2018/08/16 23:43:37 schwarze Exp $
 ************************************************************************
 
 Many issues are annotated for difficulty as follows:
@@ -164,9 +164,6 @@ are mere guesses, and some may be wrong.
 
 - .SY and .YS,
   used by many groff manual pages
-
-- .TQ tagged paragraph continuation,
-  see groff_diff(7) for examples
 
 - groff_www(7) .MTO and .URL
   These macros were used by the GNU grep(1) man page.
