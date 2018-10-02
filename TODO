@@ -1,6 +1,6 @@
 ************************************************************************
 * Official mandoc TODO.
-* $Id: TODO,v 1.271 2018/10/02 12:18:33 schwarze Exp $
+* $Id: TODO,v 1.272 2018/10/02 12:33:36 schwarze Exp $
 ************************************************************************
 
 Many issues are annotated for difficulty as follows:
@@ -394,12 +394,6 @@ are mere guesses, and some may be wrong.
   only if there are at least two (or three?) non-standard sections
   only if the new option -O toc is given
   suggested by Adam Kalisz during EuroBSDCon 2018
-
-- support -O man with two arguments, typically using the first for
-  a local tree (like the release pages on mandoc.bsd.lv) and the
-  second for a remote tree (e.g. man.openbsd.org).
-  Probable syntax: -O man=first;second
-  Suggested by kristaps@ during EuroBSDCon 2018.
 
 - wrap Sh and Ss content into <div>
   Laura Morales <lauretas at mail dot com> 21 Apr 2018 18:10:48 +0200
