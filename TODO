@@ -1,6 +1,6 @@
 ************************************************************************
 * Official mandoc TODO.
-* $Id: TODO,v 1.273 2018/10/02 14:56:47 schwarze Exp $
+* $Id: TODO,v 1.274 2018/10/25 21:23:52 schwarze Exp $
 ************************************************************************
 
 Many issues are annotated for difficulty as follows:
@@ -396,6 +396,12 @@ are mere guesses, and some may be wrong.
    side effects before implementing; if it is possible,
    it does seem cleaner.)
   loc **  exist **  algo *  size *  imp ***
+
+- .IP wants vertical spacing before itself;
+  currently, it is formatted like .Bl -compact.
+  Fixing this requires getting rid of the "float"
+  in the CSS for .Bl-tag first.
+  Reminded by Pali Rohar 25 Oct 2018 10:10:35 +0200.
 
 - format ".IP *" etc. as <ul> rather than <dl>
   https://github.com/Debian/debiman/issues/67
