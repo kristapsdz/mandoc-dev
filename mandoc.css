@@ -1,6 +1,11 @@
-/* $Id: mandoc.css,v 1.38 2018/11/24 23:03:18 schwarze Exp $ */
+/* $Id: mandoc.css,v 1.39 2018/11/26 15:02:38 schwarze Exp $ */
 /*
  * Standard style sheet for mandoc(1) -Thtml and man.cgi(8).
+ *
+ * Written by Ingo Schwarze <schwarze@openbsd.org>.
+ * I place this file into the public domain.
+ * Permission to use, copy, modify, and distribute it for any purpose
+ * with or without fee is hereby granted, without any conditions.
  */
 
 /* Global defaults. */
