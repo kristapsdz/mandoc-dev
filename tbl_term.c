@@ -1,4 +1,4 @@
-/*	$Id: tbl_term.c,v 1.65 2018/11/29 23:08:13 schwarze Exp $ */
+/*	$Id: tbl_term.c,v 1.66 2018/12/12 21:54:35 schwarze Exp $ */
 /*
  * Copyright (c) 2009, 2011 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2011-2018 Ingo Schwarze <schwarze@openbsd.org>
@@ -26,6 +26,7 @@
 #include <string.h>
 
 #include "mandoc.h"
+#include "tbl.h"
 #include "out.h"
 #include "term.h"
 
