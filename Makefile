@@ -1,4 +1,4 @@
-# $Id: Makefile,v 1.524 2018/12/13 05:23:37 schwarze Exp $
+# $Id: Makefile,v 1.525 2018/12/13 07:28:27 schwarze Exp $
 #
 # Copyright (c) 2010, 2011, 2012 Kristaps Dzonsons <kristaps@bsd.lv>
 # Copyright (c) 2011, 2013-2018 Ingo Schwarze <schwarze@openbsd.org>
@@ -199,7 +199,6 @@ DISTFILES	 = INSTALL \
 		   roff.h \
 		   roff_int.h \
 		   soelim.1 \
-		   st.in \
 		   tag.h \
 		   tbl.3 \
 		   tbl.7 \
