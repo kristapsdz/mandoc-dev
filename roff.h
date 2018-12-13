@@ -1,4 +1,4 @@
-/*	$Id: roff.h,v 1.63 2018/12/13 06:18:20 schwarze Exp $	*/
+/*	$Id: roff.h,v 1.64 2018/12/13 11:55:47 schwarze Exp $	*/
 /*
  * Copyright (c) 2008, 2009, 2010, 2011 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2013,2014,2015,2017,2018 Ingo Schwarze <schwarze@openbsd.org>
@@ -490,6 +490,12 @@ enum	roff_next {
 enum	mdoc_endbody {
 	ENDBODY_NOT = 0,
 	ENDBODY_SPACE	/* Is broken: append a space. */
+};
+
+enum	mandoc_os {
+	MANDOC_OS_OTHER = 0,
+	MANDOC_OS_NETBSD,
+	MANDOC_OS_OPENBSD
 };
 
 struct	roff_node {

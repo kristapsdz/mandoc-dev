@@ -1,4 +1,4 @@
-/*	$Id: main.c,v 1.310 2018/11/22 12:01:46 schwarze Exp $ */
+/*	$Id: main.c,v 1.311 2018/12/13 11:55:46 schwarze Exp $ */
 /*
  * Copyright (c) 2008-2012 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2010-2012, 2014-2018 Ingo Schwarze <schwarze@openbsd.org>
@@ -49,6 +49,7 @@
 #include "roff.h"
 #include "mdoc.h"
 #include "man.h"
+#include "mandoc_parse.h"
 #include "tag.h"
 #include "main.h"
 #include "manconf.h"

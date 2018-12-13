@@ -1,4 +1,4 @@
-/*	$Id: cgi.c,v 1.161 2018/10/19 21:10:56 schwarze Exp $ */
+/*	$Id: cgi.c,v 1.162 2018/12/13 11:55:46 schwarze Exp $ */
 /*
  * Copyright (c) 2011, 2012 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2014, 2015, 2016, 2017, 2018 Ingo Schwarze <schwarze@usta.de>
@@ -38,6 +38,7 @@
 #include "roff.h"
 #include "mdoc.h"
 #include "man.h"
+#include "mandoc_parse.h"
 #include "main.h"
 #include "manconf.h"
 #include "mansearch.h"

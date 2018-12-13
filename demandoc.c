@@ -1,4 +1,4 @@
-/*	$Id: demandoc.c,v 1.29 2017/06/24 14:38:32 schwarze Exp $ */
+/*	$Id: demandoc.c,v 1.30 2018/12/13 11:55:46 schwarze Exp $ */
 /*
  * Copyright (c) 2011 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -29,6 +29,7 @@
 #include "roff.h"
 #include "man.h"
 #include "mdoc.h"
+#include "mandoc_parse.h"
 
 static	void	 pline(int, int *, int *, int);
 static	void	 pman(const struct roff_node *, int *, int *, int);

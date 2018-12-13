@@ -1,4 +1,4 @@
-/*	$Id: read.c,v 1.201 2018/12/13 06:18:20 schwarze Exp $ */
+/*	$Id: read.c,v 1.202 2018/12/13 11:55:47 schwarze Exp $ */
 /*
  * Copyright (c) 2008, 2009, 2010, 2011 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2010-2018 Ingo Schwarze <schwarze@openbsd.org>
@@ -38,6 +38,7 @@
 #include "roff.h"
 #include "mdoc.h"
 #include "man.h"
+#include "mandoc_parse.h"
 #include "libmandoc.h"
 #include "roff_int.h"
 
