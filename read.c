@@ -1,4 +1,4 @@
-/*	$Id: read.c,v 1.203 2018/12/14 01:18:26 schwarze Exp $ */
+/*	$Id: read.c,v 1.204 2018/12/14 01:24:49 schwarze Exp $ */
 /*
  * Copyright (c) 2008, 2009, 2010, 2011 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2010-2018 Ingo Schwarze <schwarze@openbsd.org>
@@ -577,19 +577,6 @@ mparse_parse_buffer(struct mparse *curp, struct buf blk, const char *file)
 	curp->primary = svprimary;
 	if (svfile != NULL)
 		mandoc_msg_setinfilename(svfile);
-}
-
-enum mandoclevel
-mparse_readmem(struct mparse *curp, void *buf, size_t len,
-		const char *file)
-{
-	struct buf blk;
-
-	blk.buf = buf;
-	blk.sz = len;
-
-	mparse_parse_buffer(curp, blk, file);
-	return mandoc_msg_getrc();
 }
 
 /*
