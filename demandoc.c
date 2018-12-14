@@ -1,4 +1,4 @@
-/*	$Id: demandoc.c,v 1.30 2018/12/13 11:55:46 schwarze Exp $ */
+/*	$Id: demandoc.c,v 1.31 2018/12/14 01:18:25 schwarze Exp $ */
 /*
  * Copyright (c) 2011 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -79,8 +79,7 @@ main(int argc, char *argv[])
 	argv += optind;
 
 	mchars_alloc();
-	mp = mparse_alloc(MPARSE_SO, MANDOCERR_MAX, NULL,
-	    MANDOC_OS_OTHER, NULL);
+	mp = mparse_alloc(MPARSE_SO, MANDOC_OS_OTHER, NULL);
 	assert(mp);
 
 	if (argc < 1)
