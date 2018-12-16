@@ -1,4 +1,4 @@
-/*	$Id: mdoc_html.c,v 1.317 2018/12/13 11:55:46 schwarze Exp $ */
+/*	$Id: mdoc_html.c,v 1.318 2018/12/16 00:17:02 schwarze Exp $ */
 /*
  * Copyright (c) 2008-2011, 2014 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2014,2015,2016,2017,2018 Ingo Schwarze <schwarze@openbsd.org>
@@ -27,6 +27,7 @@
 #include <unistd.h>
 
 #include "mandoc_aux.h"
+#include "mandoc.h"
 #include "roff.h"
 #include "mdoc.h"
 #include "out.h"

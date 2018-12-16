@@ -1,4 +1,4 @@
-/*	$Id: tbl_html.c,v 1.30 2018/12/12 21:54:35 schwarze Exp $ */
+/*	$Id: tbl_html.c,v 1.31 2018/12/16 00:17:02 schwarze Exp $ */
 /*
  * Copyright (c) 2011 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2014, 2015, 2017, 2018 Ingo Schwarze <schwarze@openbsd.org>
@@ -24,6 +24,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "mandoc.h"
 #include "tbl.h"
 #include "out.h"
 #include "html.h"
