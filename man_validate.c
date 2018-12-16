@@ -1,4 +1,4 @@
-/*	$OpenBSD$ */
+/*	$Id: man_validate.c,v 1.142 2018/12/16 00:21:05 schwarze Exp $ */
 /*
  * Copyright (c) 2008, 2009, 2010, 2011 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2010, 2012-2018 Ingo Schwarze <schwarze@openbsd.org>
