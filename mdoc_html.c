@@ -1,4 +1,4 @@
-/*	$Id: mdoc_html.c,v 1.319 2018/12/22 19:49:13 schwarze Exp $ */
+/*	$Id: mdoc_html.c,v 1.320 2018/12/25 00:06:25 schwarze Exp $ */
 /*
  * Copyright (c) 2008-2011, 2014 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2014,2015,2016,2017,2018 Ingo Schwarze <schwarze@openbsd.org>
@@ -796,7 +796,7 @@ mdoc_it_pre(MDOC_ARGS)
 static int
 mdoc_bl_pre(MDOC_ARGS)
 {
-	char		 cattr[28];
+	char		 cattr[32];
 	struct mdoc_bl	*bl;
 	enum htmltag	 elemtype;
 
