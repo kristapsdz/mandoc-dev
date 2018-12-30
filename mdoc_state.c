@@ -1,4 +1,4 @@
-/*	$Id: mdoc_state.c,v 1.11 2018/12/14 01:18:26 schwarze Exp $ */
+/*	$Id: mdoc_state.c,v 1.12 2018/12/30 00:49:55 schwarze Exp $ */
 /*
  * Copyright (c) 2014, 2015, 2017 Ingo Schwarze <schwarze@openbsd.org>
  *
@@ -25,6 +25,7 @@
 #include "roff.h"
 #include "mdoc.h"
 #include "libmandoc.h"
+#include "roff_int.h"
 #include "libmdoc.h"
 
 #define STATE_ARGS  struct roff_man *mdoc, struct roff_node *n
