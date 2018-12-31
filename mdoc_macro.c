@@ -1,4 +1,4 @@
-/*	$Id: mdoc_macro.c,v 1.229 2018/12/30 00:49:55 schwarze Exp $ */
+/*	$Id: mdoc_macro.c,v 1.230 2018/12/31 04:55:46 schwarze Exp $ */
 /*
  * Copyright (c) 2008-2012 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2010, 2012-2018 Ingo Schwarze <schwarze@openbsd.org>
@@ -234,7 +234,6 @@ mdoc_endparse(struct roff_man *mdoc)
 	/* Rewind to the first. */
 
 	rew_last(mdoc, mdoc->meta.first);
-	mdoc_state_reset(mdoc);
 }
 
 /*
