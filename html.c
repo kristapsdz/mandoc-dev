@@ -1,4 +1,4 @@
-/*	$Id: html.c,v 1.250 2019/01/07 07:26:29 schwarze Exp $ */
+/*	$Id: html.c,v 1.251 2019/01/11 12:56:42 schwarze Exp $ */
 /*
  * Copyright (c) 2008-2011, 2014 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2011-2015, 2017-2019 Ingo Schwarze <schwarze@openbsd.org>
@@ -654,12 +654,6 @@ print_otag(struct html *h, enum htmltag tag, const char *fmt, ...)
 			break;
 		case 'R':
 			print_byte(h, '#');
-			print_encode(h, arg1, NULL, 1);
-			fmt++;
-			break;
-		case 'T':
-			print_encode(h, arg1, NULL, 1);
-			print_word(h, "\" title=\"");
 			print_encode(h, arg1, NULL, 1);
 			fmt++;
 			break;
