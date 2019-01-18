@@ -1,4 +1,4 @@
-/*	$Id: html.h,v 1.100 2019/01/07 07:26:29 schwarze Exp $ */
+/*	$Id: html.h,v 1.101 2019/01/18 14:36:21 schwarze Exp $ */
 /*
  * Copyright (c) 2008-2011, 2014 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2017, 2018, 2019 Ingo Schwarze <schwarze@openbsd.org>
@@ -79,6 +79,8 @@ enum	htmlfont {
 
 struct	tag {
 	struct tag	 *next;
+	int		  refcnt;
+	int		  closed;
 	enum htmltag	  tag;
 };
 
