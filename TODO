@@ -1,6 +1,6 @@
 ************************************************************************
 * Official mandoc TODO.
-* $Id: TODO,v 1.287 2019/03/04 11:37:30 schwarze Exp $
+* $Id: TODO,v 1.288 2019/03/04 11:40:09 schwarze Exp $
 ************************************************************************
 
 Many issues are annotated for difficulty as follows:
@@ -522,10 +522,6 @@ are mere guesses, and some may be wrong.
   See the file test-PATH_MAX.c for details.
   Found by Aaron M. Ucko in the GNU Hurd via Bdale Garbee,
   https://bugs.debian.org/cgi-bin/bugreport.cgi?bug=829624
-
-- We use the input line number at several places to distinguish
-  same-line from different-line input.  That plainly doesn't work
-  with user-defined macros, leading to random breakage.
 
 - Is it possible to further simplify ENDBODY_SPACE?
 
