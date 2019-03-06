@@ -1,4 +1,4 @@
-# $Id: Makefile,v 1.529 2019/03/06 11:19:42 schwarze Exp $
+# $Id: Makefile,v 1.530 2019/03/06 16:08:41 schwarze Exp $
 #
 # Copyright (c) 2010, 2011, 2012 Kristaps Dzonsons <kristaps@bsd.lv>
 # Copyright (c) 2011, 2013-2019 Ingo Schwarze <schwarze@openbsd.org>
@@ -584,6 +584,10 @@ mandoc-$(VERSION).tar.gz: $(DISTFILES)
 	chmod 755 .dist/mandoc-$(VERSION)/configure
 	( cd .dist/ && tar zcf ../$@ mandoc-$(VERSION) )
 	rm -rf .dist/
+
+dist-install: dist
+	$(INSTALL_DATA) mandoc-$(VERSION).tar.gz mandoc-$(VERSION).sha256 \
+	    $(HTDOCDIR)/snapshots
 
 # === SUFFIX RULES =====================================================
 
