@@ -1,6 +1,6 @@
 ************************************************************************
 * Official mandoc TODO.
-* $Id: TODO,v 1.299 2019/12/25 13:20:33 schwarze Exp $
+* $Id: TODO,v 1.300 2020/01/19 16:27:43 schwarze Exp $
 ************************************************************************
 
 Many issues are annotated for difficulty as follows:
@@ -31,14 +31,6 @@ Many issues are annotated for difficulty as follows:
 
 Obviously, as the issues have not been solved yet, these annotations
 are mere guesses, and some may be wrong.
-
-************************************************************************
-* crashes
-************************************************************************
-
-- .ce .if n .B two crashes because "return (*roffs[t].sub)" bypasses
-  the "high level macros abort .ce" safeguard in roff_parseln()
-  reported by espie@ in textproc/fstrcmp
 
 ************************************************************************
 * missing features
