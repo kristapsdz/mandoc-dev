@@ -1,4 +1,4 @@
-/* $Id: read.c,v 1.216 2020/03/13 16:16:58 schwarze Exp $ */
+/* $Id: read.c,v 1.217 2020/04/07 22:56:02 schwarze Exp $ */
 /*
  * Copyright (c) 2010-2019 Ingo Schwarze <schwarze@openbsd.org>
  * Copyright (c) 2008, 2009, 2010, 2011 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -708,6 +708,7 @@ mparse_result(struct mparse *curp)
 			mdoc_validate(curp->man);
 		else
 			man_validate(curp->man);
+		tag_postprocess(curp->man->meta.first);
 	}
 	return &curp->man->meta;
 }
