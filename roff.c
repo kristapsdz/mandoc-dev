@@ -1,4 +1,4 @@
-/* $Id: roff.c,v 1.373 2020/04/06 10:16:17 schwarze Exp $ */
+/* $Id: roff.c,v 1.374 2020/04/08 11:56:03 schwarze Exp $ */
 /*
  * Copyright (c) 2010-2015, 2017-2020 Ingo Schwarze <schwarze@openbsd.org>
  * Copyright (c) 2008-2012, 2014 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -1103,6 +1103,7 @@ roff_node_free(struct roff_node *n)
 		free(n->norm);
 	eqn_box_free(n->eqn);
 	free(n->string);
+	free(n->tag);
 	free(n);
 }
 
