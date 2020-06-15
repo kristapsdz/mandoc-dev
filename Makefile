@@ -1,4 +1,4 @@
-# $Id: Makefile,v 1.533 2020/06/15 01:37:14 schwarze Exp $
+# $Id: Makefile,v 1.534 2020/06/15 16:58:24 schwarze Exp $
 #
 # Copyright (c) 2011, 2013-2020 Ingo Schwarze <schwarze@openbsd.org>
 # Copyright (c) 2010, 2011, 2012 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -261,6 +261,7 @@ ALL_COBJS	 = compat_err.o \
 		   compat_reallocarray.o \
 		   compat_recallocarray.o \
 		   compat_strcasestr.o \
+		   compat_stringlist.o \
 		   compat_strlcat.o \
 		   compat_strlcpy.o \
 		   compat_strndup.o \
