@@ -1,4 +1,4 @@
-/* $Id: main.c,v 1.350 2020/06/15 17:25:42 schwarze Exp $ */
+/* $Id: main.c,v 1.351 2020/07/20 16:57:30 schwarze Exp $ */
 /*
  * Copyright (c) 2010-2012, 2014-2020 Ingo Schwarze <schwarze@openbsd.org>
  * Copyright (c) 2008-2012 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -1218,7 +1218,7 @@ spawn_pager(struct outstate *outst, char *tag_target)
 	if (pager == NULL || *pager == '\0')
 		pager = getenv("PAGER");
 	if (pager == NULL || *pager == '\0')
-		pager = "more -s";
+		pager = BINM_PAGER;
 	cp = mandoc_strdup(pager);
 
 	/*
