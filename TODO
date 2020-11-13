@@ -1,6 +1,6 @@
 ************************************************************************
 * Official mandoc TODO.
-* $Id: TODO,v 1.308 2020/11/12 20:46:28 schwarze Exp $
+* $Id: TODO,v 1.309 2020/11/13 11:24:37 schwarze Exp $
 ************************************************************************
 
 Many issues are annotated for difficulty as follows:
@@ -194,6 +194,12 @@ are mere guesses, and some may be wrong.
   loc *  exist **  algo ***  size *  imp **
 
 --- missing man features -----------------------------------------------
+
+- MANWIDTH
+  Markus Waldeck <waldeck at gmx dot de> 9 Jun 2015 05:49:56 +0200
+  Laura Morales <lauretas at mail dot com> 26 Apr 2018 08:15:55 +0200
+  Kamil Rytarowski <kamil at netbsd> 13 Nov 2020 00:19:36 +0100
+  loc *  exist *  algo *  size *  imp *
 
 - groff_www(7) .MTO and .URL
   These macros were used by the GNU grep(1) man page.
