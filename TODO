@@ -1,6 +1,6 @@
 ************************************************************************
 * Official mandoc TODO.
-* $Id: TODO,v 1.315 2021/06/27 17:29:02 schwarze Exp $
+* $Id: TODO,v 1.316 2021/07/04 15:38:26 schwarze Exp $
 ************************************************************************
 
 Many issues are annotated for difficulty as follows:
@@ -228,6 +228,10 @@ are mere guesses, and some may be wrong.
 
 --- missing tbl features -----------------------------------------------
 
+- fully support the "nospaces" option;
+  Oliver Corff mentioned usefulness 20 Jun 2021 09:41:06 +0200
+  loc *  exist *  algo *  size *  imp *
+
 - vertical centering in cells vertically spanned with ^
   pali dot rohar at gmail dot com 16 Jul 2018 13:03:35 +0200
   loc *  exist ***  algo ***  size **  imp *
@@ -284,6 +288,7 @@ are mere guesses, and some may be wrong.
 
 - -T man does not handle eqn(7) and tbl(7)
   Stephen Gregoratto 16 Feb 2020 01:28:07 +1100
+  also https://bugs.debian.org/cgi-bin/bugreport.cgi?bug=901636
   loc **  exist **  algo **  size ***  imp **
 
 - man -ks 1,8 route; kn@ Jul 13, 2018 orally
