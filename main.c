@@ -1,4 +1,4 @@
-/* $Id: main.c,v 1.355 2021/06/02 18:28:19 schwarze Exp $ */
+/* $Id: main.c,v 1.356 2021/08/14 13:53:08 schwarze Exp $ */
 /*
  * Copyright (c) 2010-2012, 2014-2021 Ingo Schwarze <schwarze@openbsd.org>
  * Copyright (c) 2008-2012 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -967,6 +967,9 @@ parse(struct mparse *mp, int fd, const char *file,
 		case OUTT_LOCALE:
 		case OUTT_PS:
 			terminal_man(outst->outdata, meta);
+			break;
+		case OUTT_MARKDOWN:
+			mandoc_msg(MANDOCERR_MAN_TMARKDOWN, 0, 0, NULL);
 			break;
 		default:
 			break;
