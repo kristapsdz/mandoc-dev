@@ -1,4 +1,4 @@
-# $Id: Makefile,v 1.538 2021/09/20 10:14:34 schwarze Exp $
+# $Id: Makefile,v 1.539 2021/09/20 10:19:51 schwarze Exp $
 #
 # Copyright (c) 2011, 2013-2021 Ingo Schwarze <schwarze@openbsd.org>
 # Copyright (c) 2010, 2011, 2012 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -513,7 +513,7 @@ Makefile.local config.h: configure $(TESTSRCS)
 	@exit 1
 
 libmandoc.a: $(MANDOC_COBJS) $(LIBMANDOC_OBJS)
-	ar rs $@ $(MANDOC_COBJS) $(LIBMANDOC_OBJS)
+	$(AR) rs $@ $(MANDOC_COBJS) $(LIBMANDOC_OBJS)
 
 mandoc: $(MAIN_OBJS) libmandoc.a
 	$(CC) -o $@ $(LDFLAGS) $(MAIN_OBJS) libmandoc.a $(LDADD)
