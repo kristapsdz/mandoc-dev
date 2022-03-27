@@ -1,6 +1,6 @@
 ************************************************************************
 * Official mandoc TODO.
-* $Id: TODO,v 1.321 2022/01/12 00:16:46 schwarze Exp $
+* $Id: TODO,v 1.322 2022/03/27 11:08:24 schwarze Exp $
 ************************************************************************
 
 Many issues are annotated for difficulty as follows:
@@ -312,6 +312,11 @@ are mere guesses, and some may be wrong.
   instead translate it to plain "-" in the tag name
   weerd@ 28 Sep 2021 12:44:07 +0200
   loc **  exist *  algo *  size *  imp ***
+
+- handle Unicode letters in tags in both HTML and terminal output
+  thread "section headers with diacritics" starting with
+  Mario Blaettermann 24 Mar 2022 18:13:23 +0100
+  loc **  exist *  algo *  size *  imp **
 
 - -T man does not handle eqn(7) and tbl(7)
   Stephen Gregoratto 16 Feb 2020 01:28:07 +1100
