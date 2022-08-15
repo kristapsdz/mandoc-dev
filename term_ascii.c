@@ -1,4 +1,4 @@
-/* $Id: term_ascii.c,v 1.66 2020/09/09 13:45:05 schwarze Exp $ */
+/* $Id: term_ascii.c,v 1.67 2022/08/15 18:12:30 schwarze Exp $ */
 /*
  * Copyright (c) 2010, 2011 Kristaps Dzonsons <kristaps@bsd.lv>
  * Copyright (c) 2014,2015,2017,2018,2020 Ingo Schwarze <schwarze@openbsd.org>
@@ -196,7 +196,7 @@ terminal_sepline(void *arg)
 static size_t
 ascii_width(const struct termp *p, int c)
 {
-	return c != ASCII_BREAK;
+	return c != ASCII_BREAK && c != ASCII_NBRZW;
 }
 
 void
