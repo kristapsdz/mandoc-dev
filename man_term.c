@@ -1,4 +1,4 @@
-/* $Id: man_term.c,v 1.239 2022/08/15 18:46:30 schwarze Exp $ */
+/* $Id: man_term.c,v 1.240 2022/08/16 17:45:55 schwarze Exp $ */
 /*
  * Copyright (c) 2010-2015,2017-2020,2022 Ingo Schwarze <schwarze@openbsd.org>
  * Copyright (c) 2008-2012 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -910,8 +910,11 @@ print_man_node(DECL_ARGS)
 		    (p->flags & TERMP_NONEWLINE) == 0)
 			term_newln(p);
 		p->flags |= TERMP_BRNEVER;
-	} else
+	} else {
+		if (n->flags & NODE_LINE)
+			term_tab_ref(p);
 		p->flags &= ~TERMP_BRNEVER;
+	}
 
 	if (n->flags & NODE_ID)
 		term_tag_write(n, p->line);
