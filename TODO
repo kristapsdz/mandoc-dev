@@ -1,6 +1,6 @@
 ************************************************************************
 * Official mandoc TODO.
-* $Id: TODO,v 1.330 2023/10/19 15:04:05 schwarze Exp $
+* $Id: TODO,v 1.331 2023/10/24 20:53:12 schwarze Exp $
 ************************************************************************
 
 Many issues are annotated for difficulty as follows:
@@ -238,9 +238,6 @@ are mere guesses, and some may be wrong.
   loc *  exist **  algo ***  size *  imp **
 
 --- missing man features -----------------------------------------------
-
-- groff_man(7) .MR
-  loc **  exist *  algo *  size *  imp ***
 
 - MANWIDTH
   Markus Waldeck <waldeck at gmx dot de> 9 Jun 2015 05:49:56 +0200
