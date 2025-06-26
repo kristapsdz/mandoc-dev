@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
 #
-# $Id: regress.pl,v 1.16 2021/09/19 12:15:34 schwarze Exp $
+# $Id: regress.pl,v 1.17 2025/06/26 18:13:07 schwarze Exp $
 #
 # Copyright (c) 2017,2018,2019,2020,2021 Ingo Schwarze <schwarze@openbsd.org>
 #
@@ -303,7 +303,7 @@ for my $test (@regress_tests) {
 		    qw(-I os=OpenBSD -T man), $i
 		    and fail $test->{NAME}, 'man:man';
 		sysout $mo, '../mandoc', @{$test->{MOPTS}},
-		    qw(-man -I os=OpenBSD -T ascii -O mdoc), $m
+		    qw(-man -I os=OpenBSD -T ascii), $m
 		    and fail $test->{NAME}, 'man:mandoc';
 		system @diff, $w, $mo
 		    and fail $test->{NAME}, 'man:diff';
