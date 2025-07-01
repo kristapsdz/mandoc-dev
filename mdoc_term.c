@@ -1,4 +1,4 @@
-/* $Id: mdoc_term.c,v 1.384 2025/06/26 17:06:34 schwarze Exp $ */
+/* $Id: mdoc_term.c,v 1.385 2025/07/01 16:39:19 schwarze Exp $ */
 /*
  * Copyright (c) 2010,2012-2020,2022,2025 Ingo Schwarze <schwarze@openbsd.org>
  * Copyright (c) 2008, 2009, 2010, 2011 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -1893,9 +1893,7 @@ termp_lk_pre(DECL_ARGS)
 	}
 
 	/* Link target. */
-	term_fontpush(p, TERMFONT_BOLD);
 	term_word(p, link->string);
-	term_fontpop(p);
 
 	/* Trailing punctuation. */
 	while (punct != NULL) {
