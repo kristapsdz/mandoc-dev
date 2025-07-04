@@ -1,4 +1,4 @@
-/* $Id: term.h,v 1.135 2025/06/26 17:26:23 schwarze Exp $ */
+/* $Id: term.h,v 1.136 2025/07/04 19:13:51 schwarze Exp $ */
 /*
  * Copyright (c) 2011-2015,2017,2019,2022 Ingo Schwarze <schwarze@openbsd.org>
  * Copyright (c) 2008, 2009, 2010, 2011 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -148,7 +148,6 @@ size_t		  term_strlen(const struct termp *, const char *);
 size_t		  term_len(const struct termp *, size_t);
 
 void		  term_tab_set(const struct termp *, const char *);
-void		  term_tab_iset(size_t);
 void		  term_tab_ref(struct termp *);
 size_t		  term_tab_next(size_t);
 void		  term_tab_free(void);
