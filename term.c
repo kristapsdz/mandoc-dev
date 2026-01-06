@@ -1,6 +1,6 @@
-/* $Id: term.c,v 1.294 2025/08/01 14:59:39 schwarze Exp $ */
+/* $Id: term.c,v 1.295 2026/01/06 21:16:38 schwarze Exp $ */
 /*
- * Copyright (c) 2010-2022, 2025 Ingo Schwarze <schwarze@openbsd.org>
+ * Copyright (c) 2010-2022, 2025, 2026 Ingo Schwarze <schwarze@openbsd.org>
  * Copyright (c) 2008, 2009, 2010, 2011 Kristaps Dzonsons <kristaps@bsd.lv>
  *
  * Permission to use, copy, modify, and distribute this software for any
@@ -949,18 +949,14 @@ term_setwidth(struct termp *p, const char *wstr)
 
 	iop = 0;
 	width = 0;
-	if (NULL != wstr) {
-		switch (*wstr) {
-		case '+':
-			iop = 1;
-			wstr++;
-			break;
-		case '-':
-			iop = -1;
-			wstr++;
-			break;
-		default:
-			break;
+	if (wstr != NULL) {
+		if (*wstr == '+' || *wstr == '-') {
+			for (iop = 1;; wstr++) {
+				if (*wstr == '-')
+					iop = -iop;
+				else if (*wstr != '+')
+					break;
+			}
 		}
 		if (a2roffsu(wstr, &su, SCALE_MAX) != NULL)
 			width = term_hspan(p, &su);

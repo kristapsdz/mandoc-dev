@@ -1,4 +1,4 @@
-/* $Id: term.h,v 1.138 2025/07/27 15:27:28 schwarze Exp $ */
+/* $Id: term.h,v 1.139 2026/01/06 21:16:38 schwarze Exp $ */
 /*
  * Copyright (c) 2011-2015, 2017, 2019, 2021, 2022, 2025
  *               Ingo Schwarze <schwarze@openbsd.org>
@@ -111,7 +111,7 @@ struct	termp {
 	void		(*end)(struct termp *);
 	void		(*endline)(struct termp *);
 	void		(*advance)(struct termp *, size_t);
-	void		(*setwidth)(struct termp *, int, int);
+	void		(*setwidth)(struct termp *, int, size_t);
 	size_t		(*getwidth)(const struct termp *, int);
 	int		(*hspan)(const struct termp *,
 				const struct roffsu *);
