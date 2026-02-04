@@ -313,6 +313,9 @@ markdown_mdoc(void *arg, const struct roff_meta *mdoc)
 		md_word(")");
 	}
 	putchar('\n');
+
+	if (md.ascii != NULL)
+		term_free(md.ascii);
 }
 
 static void
@@ -328,6 +331,7 @@ static void
 md_node(struct md *md, struct roff_node *n)
 {
 	struct manoutput	 opts;
+ 	struct termp		*ascii;
 	const struct md_act	*act;
 	int			 cond, process_children, saveflags;
 
@@ -346,24 +350,7 @@ md_node(struct md *md, struct roff_node *n)
 	process_children = 1;
 	n->flags &= ~NODE_ENDED;
 
-	if (n->type == ROFFT_EQN) {
-		mandoc_msg(n->type == ROFFT_EQN ? MANDOCERR_EQN_TMARKDOWN :
-		    MANDOCERR_TBL_TMARKDOWN, n->line, n->pos, NULL);
-		saveflags = outflags & (MD_Sm | MD_Bk | MD_An_split |
-		    MD_An_nosplit);
-		outflags = MD_sp;
-		md_word("The");
-		outflags |= MD_spc;
-		md_rawword("**");
-		md_word("-T markdown");
-		outflags |= MD_Sm;
-		md_rawword("**");
-		md_word("output mode does not support");
-		md_word(n->type == ROFFT_EQN ? "eqn(7)" : "tbl(7)");
-		md_word("input.");
-		outflags = saveflags | MD_sp;
-		return;
-	} else if (n->type == ROFFT_TEXT) {
+	if (n->type == ROFFT_TEXT) {
 		if (n->flags & NODE_DELIMC)
 			outflags &= ~(MD_spc | MD_spc_force);
 		else if (outflags & MD_Sm)
@@ -375,13 +362,12 @@ md_node(struct md *md, struct roff_node *n)
 			outflags |= MD_spc;
 	} else if (n->type == ROFFT_TBL) {
 		/*
-		 * If this is an equation or a table, use code blocks
-		 * and shunt to the terminal output.  This is because
+		 * If this is a table, use code blocks and shunt to the
+		 * terminal output.  Use a running ascii object, since
+		 * it can (?) change mode in situ. This is because
 		 * markdown is not capable of natively rendering the
-		 * breadth of tables that tbl(5) can represent, and the
-		 * equation language is fundamentally incompatible.
+		 * breadth of tables that tbl(5) can represent.
 		 */
-
 		if (n->span->prev == NULL) {
 			outflags |=  MD_sp;
 			md_preword();
@@ -401,6 +387,26 @@ md_node(struct md *md, struct roff_node *n)
 			term_free(md->ascii);
 			md->ascii = NULL;
 		}
+	} else if (n->type == ROFFT_EQN) {
+		/*
+		 * If this is an equation, use code blocks and shunt to
+		 * the terminal output.  This is because markdown
+		 * fundmanetally doesn't support the equation language
+		 * without a translator, which is Hard.
+		 */
+		memset(&opts, 0, sizeof(struct manoutput));
+		opts.encoding = (char *)"none";
+		ascii = utf8_alloc(&opts);
+		/* Margins need to be set for eqn(5). */
+		ascii->tcol->rmargin = ascii->maxrmargin =
+		    ascii->defrmargin;
+		outflags |=  MD_sp;
+		md_preword();
+		puts("```");
+		term_eqn(ascii, n->eqn);
+		term_flushln(ascii);
+		puts("```");
+		term_free(ascii);
 	} else if (n->tok < ROFF_MAX) {
 		switch (n->tok) {
 		case ROFF_br:
