@@ -43,6 +43,12 @@
 #include "manconf.h"
 #include "main.h"
 
+enum	termesc {
+	TERMESC_NONE,
+	TERMESC_BS,
+	TERMESC_ANSI,
+};
+
 static	struct termp	 *ascii_init(enum termenc, const struct manoutput *);
 static	int		  ascii_hspan(const struct termp *,
 				const struct roffsu *);
@@ -62,11 +68,11 @@ static	size_t		  locale_getwidth(const struct termp *, uint32_t, uint32_t);
 #endif
 
 struct	termp_ascii {
-	uint32_t	 lcntrl;	/* Last-seen control code. */
-	unsigned int	 flags;		/* Initialisation flags. */
-#define TERMP_ESC_ANSI   (1u << 0)	/* Use ANSI escapes instead of \b */
-#define TERMP_ESC_COLOUR (1u << 1)	/* If ANSI, allow colour escapes */
-#define TERMP_ESC_OSC8   (1u << 2)	/* If ANSI, allow OSC8 link */
+	uint32_t	 lcntrl;	/* last-seen control code */
+	enum termesc	 esc;		/* escape modes */
+	unsigned int	 ansi_opts;
+#define TERMESC_ANSI_COLOUR (1u << 1)	/* if ANSI, allow colour escapes */
+#define TERMESC_ANSI_OSC8   (1u << 2)	/* if ANSI, allow OSC8 link */
 };
 
 static void
@@ -100,6 +106,8 @@ control_post(struct termp *p, uint32_t arg, int wc)
 
 	/* Don't decorate white-space. */
 
+	if (p->ascii->esc != TERMESC_BS)
+		return;
 	if (!(arg == ASCII_HYPH || arg > 127 || isgraph(arg)))
 		return;
 
@@ -124,6 +132,8 @@ control_pre(struct termp *p, uint32_t arg, int wc)
 
 	/* Don't decorate white-space. */
 
+	if (p->ascii->esc != TERMESC_BS)
+		return;
 	if (!(arg == ASCII_HYPH || arg > 127 || isgraph(arg)))
 		return;
 
@@ -148,19 +158,19 @@ control_init(struct termp *p, uint32_t arg, int wc)
 
 	assert(TERMBIT_ACTIVE(arg));
 
-	if (p->ascii->flags & TERMP_ESC_ANSI) {
+	if (p->ascii->esc == TERMESC_ANSI) {
 		/*
 		 * Act upon URL or URL-ending control codes, and don't
 		 * propogate them into the last-seen control code, as
 		 * they don't change any modes.
 		 */
 		if (TERMBIT_ISSET(arg, TERMBITS_URL)) {
-			if (p->ascii->flags & TERMP_ESC_OSC8)
+			if (p->ascii->ansi_opts & TERMESC_ANSI_OSC8)
 				put_char((uint32_t)(arg & 0xffff), wc);
 			return;
 		}
 		if (TERMBIT_ISSET(arg, TERMBITS_URL_END)) {
-			if (p->ascii->flags & TERMP_ESC_OSC8)
+			if (p->ascii->ansi_opts & TERMESC_ANSI_OSC8)
 				put_string("\e\\", wc);
 			return;
 		}
@@ -203,7 +213,7 @@ control_init(struct termp *p, uint32_t arg, int wc)
 
 		/* Colour. */
 
-		if (p->ascii->flags & TERMP_ESC_COLOUR) {
+		if (p->ascii->ansi_opts & TERMESC_ANSI_COLOUR) {
 			if (!TERMBIT_ISSET
 			    (p->ascii->lcntrl, TERMBITS_COLOUR) &&
 			    TERMBIT_ISSET(arg, TERMBITS_COLOUR)) {
@@ -232,7 +242,7 @@ control_init(struct termp *p, uint32_t arg, int wc)
 
 		/* OSC8 link. */
 
-		if (p->ascii->flags & TERMP_ESC_OSC8) {
+		if (p->ascii->ansi_opts & TERMESC_ANSI_OSC8) {
 			if (!TERMBIT_ISSET
 			    (p->ascii->lcntrl, TERMBITS_URL_START) &&
 			    TERMBIT_ISSET(arg, TERMBITS_URL_START))
@@ -327,10 +337,27 @@ ascii_init(enum termenc enc, const struct manoutput *outopts)
 	if (outopts->synopsisonly)
 		p->synopsisonly = 1;
 
-	if (term_ansi_init_colour(p, outopts->colours, outopts->colourmode))
-		p->ascii->flags |= (TERMP_ESC_ANSI | TERMP_ESC_COLOUR);
-	if (term_ansi_init_osc8(p, outopts->links))
-		p->ascii->flags |= (TERMP_ESC_ANSI | TERMP_ESC_OSC8);
+	p->ascii->esc = TERMESC_BS;
+	if (outopts->encoding != NULL &&
+	    strcasecmp(outopts->encoding, "ansi") == 0)
+		p->ascii->esc = TERMESC_ANSI;
+
+	if (term_ansi_init_colour(p, outopts->colours,
+	    outopts->colourmode)) {
+		p->ascii->esc = TERMESC_ANSI;
+		p->ascii->ansi_opts |= TERMESC_ANSI_COLOUR;
+	}
+	if (term_ansi_init_osc8(p, outopts->links)) {
+		p->ascii->esc = TERMESC_ANSI;
+		p->ascii->ansi_opts |= TERMESC_ANSI_OSC8;
+	}
+
+	if (outopts->encoding != NULL &&
+	    strcasecmp(outopts->encoding, "bs") == 0)
+		p->ascii->esc = TERMESC_BS;
+	if (outopts->encoding != NULL &&
+	    strcasecmp(outopts->encoding, "none") == 0)
+		p->ascii->esc = TERMESC_NONE;
 
 	assert(p->defindent < UINT16_MAX);
 	assert(p->defrmargin < UINT16_MAX);

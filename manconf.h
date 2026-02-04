@@ -37,6 +37,7 @@ struct	manoutput {
 	char	 *style;
 	char	 *colours;
 	char	 *colourmode;
+	char	 *encoding;
 	char	 *tag;
 	char	 *tagfilename;
 	size_t	  indent;

@@ -49,6 +49,7 @@ enum  manconftok {
 	MANCONF_TOKEN_tagfilename,
 	MANCONF_TOKEN_colours,
 	MANCONF_TOKEN_colourmode,
+	MANCONF_TOKEN_encoding,
 	/* Token taking an optional argument. */
 #define MANCONF_TOKEN_ARGS_OPT MANCONF_TOKEN_tag
 	MANCONF_TOKEN_tag,
@@ -219,6 +220,7 @@ manconf_free(struct manconf *conf)
 	free(conf->output.style);
 	free(conf->output.colours);
 	free(conf->output.colourmode);
+	free(conf->output.encoding);
 }
 
 static void
@@ -300,6 +302,7 @@ manconf_output(struct manoutput *conf, const char *cp, int fromfile)
 		{ "colors",		MANCONF_TOKEN_colours },
 		{ "colourmode",		MANCONF_TOKEN_colourmode },
 		{ "colormode",		MANCONF_TOKEN_colourmode },
+		{ "encoding",		MANCONF_TOKEN_encoding },
 		{ "tag",		MANCONF_TOKEN_tag },
 		{ "fragment",		MANCONF_TOKEN_fragment },
 		{ "noval",		MANCONF_TOKEN_noval },
@@ -420,6 +423,13 @@ manconf_output(struct manoutput *conf, const char *cp, int fromfile)
 			break;
 		}
 		conf->colourmode = mandoc_strdup(cp);
+		return 0;
+	case MANCONF_TOKEN_encoding:
+		if (conf->encoding != NULL) {
+			oldval = mandoc_strdup(conf->encoding);
+			break;
+		}
+		conf->encoding = mandoc_strdup(cp);
 		return 0;
 	/*
 	 * If the index of the following token changes,
