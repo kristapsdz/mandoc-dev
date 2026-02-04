@@ -37,6 +37,29 @@ static	void	 manconf_file(struct manconf *, const char *, int);
 static	void	 manpath_add(struct manpaths *, const char *, char);
 static	void	 manpath_parseline(struct manpaths *, char *, char);
 
+enum  manconftok {
+	/* Tokens requiring an argument. */
+	MANCONF_TOKEN_includes = 0,
+	MANCONF_TOKEN_man,
+	MANCONF_TOKEN_paper,
+	MANCONF_TOKEN_style,
+	MANCONF_TOKEN_indent,
+	MANCONF_TOKEN_width,
+	MANCONF_TOKEN_outfilename,
+	MANCONF_TOKEN_tagfilename,
+	MANCONF_TOKEN_colours,
+	MANCONF_TOKEN_colourmode,
+	/* Token taking an optional argument. */
+#define MANCONF_TOKEN_ARGS_OPT MANCONF_TOKEN_tag
+	MANCONF_TOKEN_tag,
+	/* Tokens not taking arguments. */
+	MANCONF_TOKEN_fragment,
+	MANCONF_TOKEN_noval,
+	MANCONF_TOKEN_toc,
+	MANCONF_TOKEN_links,
+	MANCONF_TOKEN__MAX
+};
+
 
 void
 manconf_parse(struct manconf *conf, const char *file, char *pend, char *pbeg)
@@ -194,6 +217,8 @@ manconf_free(struct manconf *conf)
 	free(conf->output.man);
 	free(conf->output.paper);
 	free(conf->output.style);
+	free(conf->output.colours);
+	free(conf->output.colourmode);
 }
 
 static void
@@ -259,24 +284,38 @@ out:
 int
 manconf_output(struct manoutput *conf, const char *cp, int fromfile)
 {
-	const char *const toks[] = {
-	    /* Tokens requiring an argument. */
-	    "includes", "man", "paper", "style", "indent", "width",
-	    "outfilename", "tagfilename",
-	    /* Token taking an optional argument. */
-	    "tag",
-	    /* Tokens not taking arguments. */
-	    "fragment", "noval", "toc"
-	};
-	const size_t ntoks = sizeof(toks) / sizeof(toks[0]);
+	const struct {
+		const char *name;
+		enum manconftok tok;
+	} tokmap[] = {
+		{ "includes",		MANCONF_TOKEN_includes },
+		{ "man",		MANCONF_TOKEN_man },
+		{ "paper",		MANCONF_TOKEN_paper },
+		{ "style",		MANCONF_TOKEN_style },
+		{ "indent",		MANCONF_TOKEN_indent },
+		{ "width",		MANCONF_TOKEN_width },
+		{ "outfilename",	MANCONF_TOKEN_outfilename },
+		{ "tagfilename",        MANCONF_TOKEN_tagfilename },
+		{ "colours",		MANCONF_TOKEN_colours },
+		{ "colors",		MANCONF_TOKEN_colours },
+		{ "colourmode",		MANCONF_TOKEN_colourmode },
+		{ "colormode",		MANCONF_TOKEN_colourmode },
+		{ "tag",		MANCONF_TOKEN_tag },
+		{ "fragment",		MANCONF_TOKEN_fragment },
+		{ "noval",		MANCONF_TOKEN_noval },
+		{ "toc",		MANCONF_TOKEN_toc },
+		{ "links",		MANCONF_TOKEN_links },
+		{ NULL,			MANCONF_TOKEN__MAX },
+	};                              
+	const char	*errstr;        
+	char		*oldval = NULL; 
+	size_t		 len, i;
 
-	const char	*errstr;
-	char		*oldval;
-	size_t		 len, tok;
+	/* Find a case-sensitive key from tokmap. */
 
-	for (tok = 0; tok < ntoks; tok++) {
-		len = strlen(toks[tok]);
-		if (strncmp(cp, toks[tok], len) == 0 &&
+	for (i = 0; tokmap[i].name != NULL; i++) {
+		len = strlen(tokmap[i].name);
+		if (strncmp(cp, tokmap[i].name, len) == 0 &&
 		    strchr(" =	", cp[len]) != NULL) {
 			cp += len;
 			if (*cp == '=')
@@ -287,45 +326,52 @@ manconf_output(struct manoutput *conf, const char *cp, int fromfile)
 		}
 	}
 
-	if (tok < 8 && *cp == '\0') {
-		mandoc_msg(MANDOCERR_BADVAL_MISS, 0, 0, "-O %s=?", toks[tok]);
+	/* See whether the key requires an argument. */
+
+	if (tokmap[i].tok < MANCONF_TOKEN_ARGS_OPT && *cp == '\0') {
+		mandoc_msg(MANDOCERR_BADVAL_MISS, 0, 0, "-O %s=?",
+		    tokmap[i].name);
 		return -1;
 	}
-	if (tok > 8 && tok < ntoks && *cp != '\0') {
-		mandoc_msg(MANDOCERR_BADVAL, 0, 0, "-O %s=%s", toks[tok], cp);
+	if (tokmap[i].tok > MANCONF_TOKEN_ARGS_OPT &&
+	    tokmap[i].tok < MANCONF_TOKEN__MAX && *cp != '\0') {
+		mandoc_msg(MANDOCERR_BADVAL, 0, 0, "-O %s=%s",
+		    tokmap[i].name, cp);
 		return -1;
 	}
 
-	switch (tok) {
-	case 0:
+	/* Process the key-value pair. */
+
+	switch (tokmap[i].tok) {
+	case MANCONF_TOKEN_includes:
 		if (conf->includes != NULL) {
 			oldval = mandoc_strdup(conf->includes);
 			break;
 		}
 		conf->includes = mandoc_strdup(cp);
 		return 0;
-	case 1:
+	case MANCONF_TOKEN_man:
 		if (conf->man != NULL) {
 			oldval = mandoc_strdup(conf->man);
 			break;
 		}
 		conf->man = mandoc_strdup(cp);
 		return 0;
-	case 2:
+	case MANCONF_TOKEN_paper:
 		if (conf->paper != NULL) {
 			oldval = mandoc_strdup(conf->paper);
 			break;
 		}
 		conf->paper = mandoc_strdup(cp);
 		return 0;
-	case 3:
+	case MANCONF_TOKEN_style:
 		if (conf->style != NULL) {
 			oldval = mandoc_strdup(conf->style);
 			break;
 		}
 		conf->style = mandoc_strdup(cp);
 		return 0;
-	case 4:
+	case MANCONF_TOKEN_indent:
 		if (conf->indent) {
 			mandoc_asprintf(&oldval, "%zu", conf->indent);
 			break;
@@ -336,7 +382,7 @@ manconf_output(struct manoutput *conf, const char *cp, int fromfile)
 		mandoc_msg(MANDOCERR_BADVAL_BAD, 0, 0,
 		    "-O indent=%s is %s", cp, errstr);
 		return -1;
-	case 5:
+	case MANCONF_TOKEN_width:
 		if (conf->width) {
 			mandoc_asprintf(&oldval, "%zu", conf->width);
 			break;
@@ -347,39 +393,56 @@ manconf_output(struct manoutput *conf, const char *cp, int fromfile)
 		mandoc_msg(MANDOCERR_BADVAL_BAD, 0, 0,
 		    "-O width=%s is %s", cp, errstr);
 		return -1;
-	case 6:
+	case MANCONF_TOKEN_outfilename:
 		if (conf->outfilename != NULL) {
 			oldval = mandoc_strdup(conf->outfilename);
 			break;
 		}
 		conf->outfilename = mandoc_strdup(cp);
 		return 0;
-	case 7:
+	case MANCONF_TOKEN_tagfilename:
 		if (conf->tagfilename != NULL) {
 			oldval = mandoc_strdup(conf->tagfilename);
 			break;
 		}
 		conf->tagfilename = mandoc_strdup(cp);
 		return 0;
+	case MANCONF_TOKEN_colours:
+		if (conf->colours != NULL) {
+			oldval = mandoc_strdup(conf->colours);
+			break;
+		}
+		conf->colours = mandoc_strdup(cp);
+		return 0;
+	case MANCONF_TOKEN_colourmode:
+		if (conf->colourmode != NULL) {
+			oldval = mandoc_strdup(conf->colourmode);
+			break;
+		}
+		conf->colourmode = mandoc_strdup(cp);
+		return 0;
 	/*
 	 * If the index of the following token changes,
 	 * do not forget to adjust the range check above the switch.
 	 */
-	case 8:
+	case MANCONF_TOKEN_tag:
 		if (conf->tag != NULL) {
 			oldval = mandoc_strdup(conf->tag);
 			break;
 		}
 		conf->tag = mandoc_strdup(cp);
 		return 0;
-	case 9:
+	case MANCONF_TOKEN_fragment:
 		conf->fragment = 1;
 		return 0;
-	case 10:
+	case MANCONF_TOKEN_noval:
 		conf->noval = 1;
 		return 0;
-	case 11:
+	case MANCONF_TOKEN_toc:
 		conf->toc = 1;
+		return 0;
+	case MANCONF_TOKEN_links:
+		conf->links = 1;
 		return 0;
 	default:
 		mandoc_msg(MANDOCERR_BADARG_BAD, 0, 0, "-O %s", cp);
@@ -390,7 +453,7 @@ manconf_output(struct manoutput *conf, const char *cp, int fromfile)
 		return 0;
 	} else {
 		mandoc_msg(MANDOCERR_BADVAL_DUPE, 0, 0,
-		    "-O %s=%s: already set to %s", toks[tok], cp, oldval);
+		    "-O %s=%s: already set to %s", tokmap[i].name, cp, oldval);
 		free(oldval);
 		return -1;
 	}

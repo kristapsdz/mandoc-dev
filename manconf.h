@@ -35,6 +35,8 @@ struct	manoutput {
 	char	 *outfilename;
 	char	 *paper;
 	char	 *style;
+	char	 *colours;
+	char	 *colourmode;
 	char	 *tag;
 	char	 *tagfilename;
 	size_t	  indent;
@@ -45,6 +47,7 @@ struct	manoutput {
 	int	  synopsisonly;
 	int	  tag_found;
 	int	  toc;
+	int	  links;
 };
 
 struct	manconf {
