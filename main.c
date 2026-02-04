@@ -1436,6 +1436,9 @@ spawn_pager(struct outstate *outst, char *tag_target)
 	const struct timespec timeout = { 0, 100000000 };  /* 0.1s */
 	char		*cp;
 #if HAVE_LESS_T
+	size_t		 wordlen;
+#endif
+#if HAVE_LESS_T || HAVE_LESS_R
 	size_t		 cmdlen;
 #endif
 	int		 use_ofn;
@@ -1444,7 +1447,27 @@ spawn_pager(struct outstate *outst, char *tag_target)
 	assert(outst->tag_files->ofd == -1);
 	assert(outst->tag_files->tfs == NULL);
 
-	/* For less(1), use the tag file. */
+	pager = getenv("MANPAGER");
+	if (pager == NULL || *pager == '\0')
+		pager = getenv("PAGER");
+	if (pager == NULL || *pager == '\0')
+		pager = BINM_PAGER;
+
+	/*
+	 * Parse the pager command into words.
+	 * Intentionally do not do anything fancy here.
+	 */
+
+	argc = 0;
+	while (*pager != '\0' && argc + 5 < MAX_PAGER_ARGS) {
+		wordlen = strcspn(pager, " ");
+		argv[argc++] = mandoc_strndup(pager, wordlen);
+		pager += wordlen;
+		while (*pager == ' ')
+			pager++;
+	}
+
+	/* For less(1), use tag file and raw escapes, if applicable. */
 
 	use_ofn = 1;
 #if HAVE_LESS_T
@@ -1463,6 +1486,13 @@ spawn_pager(struct outstate *outst, char *tag_target)
 				use_ofn = 0;
 			}
 		}
+	}
+#endif
+#if HAVE_LESS_R
+	if ((cmdlen = strlen(argv[0])) >= 4) {
+		cp = argv[0] + cmdlen - 4;
+		if (strcmp(cp, "less") == 0)
+			argv[argc++] = mandoc_strdup("-R");
 	}
 #endif
 	if (use_ofn) {
