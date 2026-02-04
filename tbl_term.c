@@ -142,7 +142,7 @@ static	const int *borders_locale;
 static size_t
 term_tbl_strlen(const char *p, void *arg)
 {
-	return term_strlen((const struct termp *)arg, p);
+	return term_strlen((const struct termp *)arg, p, TERMFONT_NONE);
 }
 
 static size_t
@@ -826,7 +826,7 @@ tbl_fill_string(struct termp *tp, const char *cp, size_t *coloff, size_t len)
 
 	if (len == 0)
 		return;
-	sz = term_strlen(tp, cp);
+	sz = term_strlen(tp, cp, TERMFONT_NONE);
 	target = tp->tcol->offset + len;
 	while (*coloff < target) {
 		term_word(tp, cp);
@@ -876,8 +876,8 @@ tbl_direct_border(struct termp *tp, int c, size_t len)
 	size_t	 target;  /* Distance from the left margin in basic units. */
 
 	c = borders_locale[c];
-	sz = (*tp->getwidth)(tp, c);
-	enw2 = (*tp->getwidth)(tp, ' ') / 2;
+	sz = (*tp->getwidth)(tp, c, 0);
+	enw2 = (*tp->getwidth)(tp, ' ', 0) / 2;
 	target = tp->viscol + len;
 	while (tp->viscol + enw2 < target) {
 		(*tp->letter)(tp, c);
@@ -941,7 +941,7 @@ tbl_number(struct termp *tp, const struct tbl_opts *opts,
 	/* Then measure both widths. */
 
 	pad = 0;
-	totsz = term_strlen(tp, dp->string);
+	totsz = term_strlen(tp, dp->string, TERMFONT_NONE);
 	if (lastdigit != NULL) {
 		if (lastpoint == NULL)
 			lastpoint = lastdigit + 1;
@@ -949,7 +949,7 @@ tbl_number(struct termp *tp, const struct tbl_opts *opts,
 		buf[1] = '\0';
 		for (cp = dp->string; cp < lastpoint; cp++) {
 			buf[0] = cp[0];
-			intsz += term_strlen(tp, buf);
+			intsz += term_strlen(tp, buf, TERMFONT_NONE);
 		}
 
 		/*

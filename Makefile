@@ -136,6 +136,7 @@ SRCS		 = arch.c \
 		   tbl_opts.c \
 		   tbl_term.c \
 		   term.c \
+		   term_ansi.c \
 		   term_ascii.c \
 		   term_ps.c \
 		   term_tab.c \
@@ -292,6 +293,7 @@ MANDOC_TERM_OBJS = eqn_term.o \
 		   roff_term.o \
 		   term.o \
 		   term_ascii.o \
+		   term_ansi.o \
 		   term_ps.o \
 		   term_tab.o \
 		   term_tag.o \

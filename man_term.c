@@ -225,7 +225,7 @@ pre_ign(DECL_ARGS)
 static int
 pre_I(DECL_ARGS)
 {
-	term_fontrepl(p, TERMFONT_UNDER);
+	term_fontrepl(p, TERMFONT_ITALIC);
 	return 1;
 }
 
@@ -279,7 +279,7 @@ pre_alternate(DECL_ARGS)
 		break;
 	case MAN_RI:
 		font[0] = TERMFONT_NONE;
-		font[1] = TERMFONT_UNDER;
+		font[1] = TERMFONT_ITALIC;
 		break;
 	case MAN_BR:
 		font[0] = TERMFONT_BOLD;
@@ -287,14 +287,14 @@ pre_alternate(DECL_ARGS)
 		break;
 	case MAN_BI:
 		font[0] = TERMFONT_BOLD;
-		font[1] = TERMFONT_UNDER;
+		font[1] = TERMFONT_ITALIC;
 		break;
 	case MAN_IR:
-		font[0] = TERMFONT_UNDER;
+		font[0] = TERMFONT_ITALIC;
 		font[1] = TERMFONT_NONE;
 		break;
 	case MAN_IB:
-		font[0] = TERMFONT_UNDER;
+		font[0] = TERMFONT_ITALIC;
 		font[1] = TERMFONT_BOLD;
 		break;
 	default:
@@ -322,6 +322,8 @@ pre_B(DECL_ARGS)
 static int
 pre_MR(DECL_ARGS)
 {
+
+	term_ansi_colourset(TERMCABLE_MANPAGE, p, (int)n->type);
 	term_fontrepl(p, TERMFONT_NONE);
 	n = n->child;
 	if (n != NULL) {
@@ -669,6 +671,8 @@ pre_SS(DECL_ARGS)
 {
 	int	 i;
 
+	term_ansi_colourset(TERMCABLE_SUBSECTION, p, (int)n->type);
+
 	switch (n->type) {
 	case ROFFT_BLOCK:
 		mt->lmargin[mt->lmargincur] = term_len(p, 7);
@@ -710,6 +714,8 @@ static int
 pre_SH(DECL_ARGS)
 {
 	int	 i;
+
+	term_ansi_colourset(TERMCABLE_SECTION, p, (int)n->type);
 
 	switch (n->type) {
 	case ROFFT_BLOCK:
@@ -844,7 +850,8 @@ pre_SY(DECL_ARGS)
 	nn = n->parent->head->child;
 	len = term_len(p, 1);
 	if (nn != NULL)
-		len += term_strlen(p, nn->string);
+		len += term_strlen(p, nn->string, n->type == ROFFT_HEAD ?
+		    TERMFONT_BOLD : TERMFONT_NONE);
 
 	switch (n->type) {
 	case ROFFT_HEAD:
@@ -901,8 +908,16 @@ post_UR(DECL_ARGS)
 	term_word(p, "<");
 	p->flags |= TERMP_NOSPACE;
 
-	if (n->child->child != NULL)
+	/* Link target only for HTTP/HTTPS. */
+
+	if (n->child->child != NULL) {
+		if (n->child->child->type == ROFFT_TEXT &&
+		    (strncasecmp(n->child->child->string, "http://", 7) == 0 ||
+		     strncasecmp(n->child->child->string, "https://", 8) == 0))
+			p->url = n->child->child->string;
 		print_man_node(p, mt, n->child->child, meta);
+		p->url = NULL;
+	}
 
 	p->flags |= TERMP_NOSPACE;
 	term_word(p, ">");
@@ -913,6 +928,7 @@ print_man_node(DECL_ARGS)
 {
 	const struct man_term_act *act;
 	int c;
+	size_t prev_colour = p->colouri;
 
 	/*
 	 * In no-fill mode, break the output line at the beginning
@@ -988,6 +1004,8 @@ print_man_node(DECL_ARGS)
 	if (c && n->child != NULL)
 		print_man_nodelist(p, mt, n->child, meta);
 
+	term_ansi_colourpopq(p, prev_colour);
+
 	if (act->post != NULL)
 		(*act->post)(p, mt, n, meta);
 	if ((act->flags & MAN_NOTEXT) == 0 && n->tok != MAN_SM)
@@ -1019,6 +1037,8 @@ print_man_foot(struct termp *p, const struct roff_meta *meta)
 	char			*title;
 	size_t			 datelen, titlen;  /* In basic units. */
 
+	term_ansi_colourset(TERMCABLE_FOOT, p, -1);
+
 	assert(meta->title != NULL);
 	assert(meta->msec != NULL);
 
@@ -1026,9 +1046,9 @@ print_man_foot(struct termp *p, const struct roff_meta *meta)
 	if (meta->hasbody)
 		term_vspace(p);
 
-	datelen = term_strlen(p, meta->date);
+	datelen = term_strlen(p, meta->date, TERMFONT_NONE);
 	mandoc_asprintf(&title, "%s(%s)", meta->title, meta->msec);
-	titlen = term_strlen(p, title);
+	titlen = term_strlen(p, title, TERMFONT_NONE);
 
 	/* Bottom left corner: operating system. */
 
@@ -1075,6 +1095,7 @@ print_man_foot(struct termp *p, const struct roff_meta *meta)
         p->tcol->offset = 0;
         p->flags = 0;
 	free(title);
+	term_ansi_colourpopq(p, 0);
 }
 
 static void
@@ -1084,16 +1105,18 @@ print_man_head(struct termp *p, const struct roff_meta *meta)
 	char			*title;
 	size_t			 vollen, titlen;  /* In basic units. */
 
-	assert(meta->title);
-	assert(meta->msec);
+	term_ansi_colourset(TERMCABLE_HEAD, p, -1);
+
+	assert(meta->title != NULL);
+	assert(meta->msec != NULL);
 
 	volume = NULL == meta->vol ? "" : meta->vol;
-	vollen = term_strlen(p, volume);
+	vollen = term_strlen(p, volume, TERMFONT_NONE);
 
 	/* Top left corner: manual title and section. */
 
 	mandoc_asprintf(&title, "%s(%s)", meta->title, meta->msec);
-	titlen = term_strlen(p, title);
+	titlen = term_strlen(p, title, TERMFONT_NONE);
 
 	p->flags |= TERMP_NOBREAK | TERMP_NOSPACE;
 	p->trailspace = 1;
@@ -1133,4 +1156,5 @@ print_man_head(struct termp *p, const struct roff_meta *meta)
 	p->tcol->rmargin = p->maxrmargin;
 	term_vspace(p);
 	free(title);
+	term_ansi_colourpopq(p, 0);
 }

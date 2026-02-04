@@ -18,23 +18,104 @@
  */
 
 enum	termenc {
-	TERMENC_ASCII,
-	TERMENC_LOCALE,
-	TERMENC_UTF8
+	TERMENC_ASCII, /* ascii encoding */
+	TERMENC_LOCALE, /* locale-specific */
+	TERMENC_UTF8 /* utf-8 */
 };
 
 enum	termtype {
-	TERMTYPE_CHAR,
-	TERMTYPE_PS,
-	TERMTYPE_PDF
+	TERMTYPE_CHAR, /* terminal */
+	TERMTYPE_PS, /* postscript */
+	TERMTYPE_PDF /* pdf */
 };
 
 enum	termfont {
-	TERMFONT_NONE = 0,
-	TERMFONT_BOLD,
-	TERMFONT_UNDER,
-	TERMFONT_BI,
+	TERMFONT_NONE = 0, /* no a.k.a. Roman font */
+	TERMFONT_BOLD, /* bold */
+	TERMFONT_UNDER, /* underline */
+	TERMFONT_ITALIC, /* italic */
+	TERMFONT_BI, /* bold-italic */
+	TERMFONT_CR, /* constant-width roman */
+	TERMFONT_CI, /* constant-width italic */
+	TERMFONT_CB, /* constant-width bold */
 	TERMFONT__MAX
+};
+
+/*
+ * Control bits used for communicating with the terminal drivers.  These
+ * refer from the bit position from the high-order bit.
+ */
+enum	termbits {
+	TERMBITS_SET = 0, /* required for any control code */
+	TERMBITS_COLOUR,
+	TERMBITS_BOLD,
+	TERMBITS_UNDER,
+	TERMBITS_ITALIC,
+	TERMBITS_BI,
+	TERMBITS_CR,
+	TERMBITS_CI,
+	TERMBITS_CB,
+	TERMBITS_URL,
+	TERMBITS_URL_START,
+	TERMBITS_URL_END,
+};
+
+/*
+ * Test a single control bit (without setting the control code bit as
+ * well).
+ */
+#define	TERMBIT_SET_SINGLE(_termbit) \
+	(1u << (31u - (unsigned char)(_termbit)))
+
+/*
+ * Test whether a single control bit is set (without checking whether
+ * the control code bit is set as well).
+ */
+#define	TERMBIT_ISSET_SINGLE(_value, _termbit) \
+	(((_value) >> (31u - (unsigned char)(_termbit))) & 1u)
+
+/* Set a uint32_t to be a control code with the given bit. */
+#define	TERMBIT_SET(_termbit) \
+	(TERMBIT_SET_SINGLE(TERMBITS_SET) | \
+	 TERMBIT_SET_SINGLE((_termbit)))
+
+/* Test whether a uint32_t is a control code with the given bit. */
+#define	TERMBIT_ISSET(_value, _termbit) \
+	(TERMBIT_ISSET_SINGLE((_value), TERMBITS_SET) && \
+	 TERMBIT_ISSET_SINGLE((_value), (_termbit)))
+
+/* Test whether a uint32_t is a control code. */
+#define	TERMBIT_ACTIVE(_value) \
+	TERMBIT_ISSET_SINGLE((_value), TERMBITS_SET)
+
+/*
+ * ANSI colour mode: old ANSI (16 colours), ANSI256 (256), and RGB
+ * TrueColor (24bit).
+ */
+enum	termcmode {
+	TERMCMODE_ANSI,
+	TERMCMODE_ANSI256,
+	TERMCMODE_RGB,
+};
+
+/*
+ * These are parts of a document which may be given a colour.  They are
+ * either generalised between mdoc(7) and man(7) (e.g., a section), or
+ * specific to a mode (e.g., a flag).
+ */
+enum	termcable {
+	TERMCABLE_HEAD,			/* Document head */
+	TERMCABLE_FOOT,			/* Document foot */
+	TERMCABLE_SECTION,		/* SH, Sh */
+	TERMCABLE_SUBSECTION,		/* SS, Ss */
+	TERMCABLE_NAME,			/* Nm (mdoc) */
+	TERMCABLE_FLAG,			/* Fl (mdoc) */
+	TERMCABLE_VARIABLE,		/* Vt (mdoc) */
+	TERMCABLE_FUNCTION,		/* Fo, Fn (mdoc) */
+	TERMCABLE_FUNCTIONTYPE,		/* Ft (mdoc) */
+	TERMCABLE_ARGUMENT,		/* Ar (mdoc) */
+	TERMCABLE_COMMAND,		/* Cm (mdoc) */
+	TERMCABLE_MANPAGE,		/* Xr (mdoc), MR (man) */
 };
 
 struct	eqn_box;
@@ -46,7 +127,7 @@ struct	termp;
 typedef void	(*term_margin)(struct termp *, const struct roff_meta *);
 
 struct	termp_col {
-	int		 *buf;		/* Output buffer. */
+	uint32_t	 *buf;		/* Output buffer. */
 	size_t		  maxcols;	/* Allocated bytes in buf. */
 	size_t		  lastcol;	/* Last byte in buf. */
 	size_t		  col;		/* Byte in buf to be written. */
@@ -54,6 +135,21 @@ struct	termp_col {
 	size_t		  offset;	/* Current left margin [BU]. */
 	size_t		  taboff;	/* Offset for literal tabs [BU]. */
 };
+
+struct	termp_clr {
+	enum termcable	 type;		/* What node types are colourable. */
+	int		 cls;		/* Its enum roff_type or -1 for all */
+	union {
+		uint8_t	 rgb[3];	/* The colour to use. */
+		uint8_t	 ansi;		/* The ANSI colour code. */
+		uint8_t	 ansi256;	/* The ANSI 256 colour code. */
+	} clr;
+	enum termcmode	 mode;		/* Which clr union to use. */
+};
+
+/* Forward declarations. */
+struct	termp_ps;
+struct	termp_ascii;
 
 struct	termp {
 	struct rofftbl	  tbl;		/* Table configuration. */
@@ -105,20 +201,29 @@ struct	termp {
 	int		  fontsz;	/* Allocated size of font stack */
 	int		  fonti;	/* Index of font stack. */
 	int		  fontibi;	/* Map font I to BI. */
+	size_t	     	 *colourq;	/* Colour stack. */
+	int		  coloursz;	/* Allocated size of colour stack */
+	int		  colouri;	/* Index of colour stack. */
+	const char       *url;          /* Active URL being printed. */
 	term_margin	  headf;	/* invoked to print head */
 	term_margin	  footf;	/* invoked to print foot */
-	void		(*letter)(struct termp *, int);
+	void		(*letter)(struct termp *, uint32_t);
 	void		(*begin)(struct termp *);
 	void		(*end)(struct termp *);
 	void		(*endline)(struct termp *);
 	void		(*advance)(struct termp *, size_t);
 	void		(*setwidth)(struct termp *, int, size_t);
-	size_t		(*getwidth)(const struct termp *, int);
+	size_t		(*getwidth)(const struct termp *, uint32_t, uint32_t);
 	int		(*hspan)(const struct termp *,
 				const struct roffsu *);
 	const void	 *argf;		/* arg for headf/footf */
 	const char	 *mc;		/* Margin character. */
-	struct termp_ps	 *ps;
+	struct termp_clr *colourlist;	/* Map of colours. */
+	size_t		  colourlistsz;	/* Number of colour maps. */
+	union {
+		struct termp_ps	 *ps;
+		struct termp_ascii *ascii;
+	};
 };
 
 
@@ -141,13 +246,18 @@ void		  term_end(struct termp *);
 void		  term_setwidth(struct termp *, const char *);
 int		  term_hspan(const struct termp *, const struct roffsu *);
 int		  term_vspan(const struct termp *, const struct roffsu *);
-size_t		  term_strlen(const struct termp *, const char *);
+size_t		  term_strlen(const struct termp *, const char *, enum termfont);
 size_t		  term_len(const struct termp *, size_t);
 
 void		  term_tab_set(const struct termp *, const char *);
 void		  term_tab_ref(struct termp *);
 size_t		  term_tab_next(size_t);
 void		  term_tab_free(void);
+
+int		  term_ansi_init_colour(struct termp *, const char *, const char *);
+int		  term_ansi_init_osc8(struct termp *, int);
+void		  term_ansi_colourpopq(struct termp *, int);
+size_t            term_ansi_colourset(enum termcable, struct termp *, int);
 
 void		  term_fontpush(struct termp *, enum termfont);
 void		  term_fontpop(struct termp *);

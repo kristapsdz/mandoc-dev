@@ -32,16 +32,17 @@
 #include "term.h"
 #include "main.h"
 
-static	size_t		 cond_width(const struct termp *, int, int *);
+static	size_t		 cond_width(const struct termp *, int, int *,
+				enum termfont);
 static	void		 adjbuf(struct termp_col *, size_t);
 static	void		 bufferc(struct termp *, char);
 static	void		 encode(struct termp *, const char *, size_t);
 static	void		 encode1(struct termp *, int);
-static	void		 endline(struct termp *);
-static	void		 term_field(struct termp *, size_t, size_t);
+static	void		 endline(struct termp *, uint32_t);
+static	void		 term_field(struct termp *, size_t, size_t,
+				uint32_t *);
 static	void		 term_fill(struct termp *, size_t *, size_t *,
-				size_t);
-
+			 	int *, size_t);
 
 void
 term_setcol(struct termp *p, size_t maxtcol)
@@ -63,6 +64,7 @@ term_free(struct termp *p)
 		free(p->tcol->buf);
 	free(p->tcols);
 	free(p->fontq);
+	free(p->colourq);
 	free(p);
 }
 
@@ -102,7 +104,16 @@ term_flushln(struct termp *p)
 
 	/* Bytes. */
 	size_t	 ic;       /* Byte index in the input buffer. */
-	size_t	 nbr;      /* Number of bytes to print in this field. */
+	size_t	 nbr;	   /* Number of bytes to print in this field. */
+
+	/* Conditions. */
+	int      silent;   /* Is this a sequence of only control codes? */
+	uint32_t cntrl;
+
+	/* By default, assume that things are being printed. */
+
+	silent = 1;
+	cntrl = 0;
 
 	/*
 	 * Normally, start writing at the left margin, but with the
@@ -139,7 +150,7 @@ term_flushln(struct termp *p)
 		 * If there is whitespace only, print nothing.
 		 */
 
-		term_fill(p, &nbr, &vbr,
+		term_fill(p, &nbr, &vbr, &silent,
 		    p->flags & TERMP_BRNEVER ? SIZE_MAX / 2 : vtarget);
 		if (nbr == 0)
 			break;
@@ -159,7 +170,7 @@ term_flushln(struct termp *p)
 
 		/* Finally, print the field content. */
 
-		term_field(p, vbl, nbr);
+		term_field(p, vbl, nbr, &cntrl);
 		if (vbr < vtarget)
 			p->tcol->taboff += vbr;
 		else
@@ -216,7 +227,7 @@ term_flushln(struct termp *p)
 		if (p->flags & TERMP_MULTICOL)
 			return;
 
-		endline(p);
+		endline(p, cntrl);
 
 		/*
 		 * Normally, start the next line at the same indentation
@@ -235,7 +246,14 @@ term_flushln(struct termp *p)
 	p->minbl = p->trailspace;
 	p->flags &= ~(TERMP_BACKAFTER | TERMP_BACKBEFORE | TERMP_NOPAD);
 
+	/* Multiple columns: don't output the newline. */
+
 	if (p->flags & TERMP_MULTICOL)
+		return;
+
+	/* A "silent" run containing only control codes: no newline. */
+
+	if (silent)
 		return;
 
 	/*
@@ -249,7 +267,99 @@ term_flushln(struct termp *p)
 	if ((p->flags & TERMP_HANG) == 0 &&
 	    ((p->flags & TERMP_NOBREAK) == 0 ||
 	     vbr + term_len(p, p->trailspace) > vfield + term_len(p, 1) / 2))
-		endline(p);
+		endline(p, cntrl);
+}
+
+static uint32_t
+term_cntrl_bits(enum termfont f)
+{
+	uint32_t	 bits = 0;
+
+	switch (f) {
+	case TERMFONT_BOLD:
+		bits |= TERMBIT_SET(TERMBITS_BOLD);
+		break;
+	case TERMFONT_UNDER:
+		bits |= TERMBIT_SET(TERMBITS_UNDER);
+		break;
+	case TERMFONT_ITALIC:
+		bits |= TERMBIT_SET(TERMBITS_ITALIC);
+		break;
+	case TERMFONT_CR:
+		bits |= TERMBIT_SET(TERMBITS_CR);
+		break;
+	case TERMFONT_BI:
+		bits |= TERMBIT_SET(TERMBITS_BI);
+		break;
+	case TERMFONT_CB:
+		bits |= TERMBIT_SET(TERMBITS_CB);
+		break;
+	case TERMFONT_CI:
+		bits |= TERMBIT_SET(TERMBITS_CI);
+		break;
+	default:
+		break;
+	}
+
+	return bits;
+}
+
+/*
+ * Insert control characters, which modify font state and other
+ * attributes, into the output stream.  Returns if a control sequence
+ * was inserted, which means term_cntrl_close() should be called.
+ */
+static uint32_t
+term_cntrl_open(struct termp *p)
+{
+	const char	*cp;
+	uint32_t	 bits = 0;
+
+	if (p->url != NULL)
+		bits |= TERMBIT_SET(TERMBITS_URL_START);
+
+	if (p->colouri > 0) {
+		bits |= TERMBIT_SET(TERMBITS_COLOUR);
+		bits |= (uint32_t)p->colourq[p->colouri] & 0xffff;
+	}
+
+	bits |= term_cntrl_bits(p->fontq[p->fonti]);
+
+	if (bits > 0) {
+		if (p->col + 1 >= p->tcol->maxcols)
+			adjbuf(p->tcol, p->col + 1);
+		p->tcol->buf[p->col++] = bits;
+		p->tcol->lastcol = p->col;
+	}
+
+	if (p->url != NULL) {
+		for (cp = p->url; *cp != '\0'; cp++) {
+			p->tcol->buf[p->col] = *cp;
+			p->tcol->buf[p->col++] |=
+			    TERMBIT_SET(TERMBITS_URL);
+		}
+		p->tcol->lastcol = p->col;
+		if (p->col + 1 >= p->tcol->maxcols)
+			adjbuf(p->tcol, p->col + 1);
+		p->tcol->buf[p->col++] = TERMBIT_SET(TERMBITS_URL_END);
+		p->tcol->lastcol = p->col;
+	}
+
+	return bits;
+}
+
+/*
+ * Close out a context opened with term_cntrl_close.  These don't check
+ * whether the escapes have been enabled: it's assumed that this will
+ * only be called if term_cntrl_open() succeeded.
+ */
+static void
+term_cntrl_close(struct termp *p)
+{
+	if (p->col + 1 >= p->tcol->maxcols)
+		adjbuf(p->tcol, p->col + 1);
+	p->tcol->buf[p->col++] = TERMBIT_SET_SINGLE(TERMBITS_SET);
+	p->tcol->lastcol = p->col;
 }
 
 /*
@@ -260,7 +370,8 @@ term_flushln(struct termp *p)
  * If the first word is longer, the field will be overrun.
  */
 static void
-term_fill(struct termp *p, size_t *nbr, size_t *vbr, size_t vtarget)
+term_fill(struct termp *p, size_t *nbr, size_t *vbr, int *silent,
+    size_t vtarget)
 {
 	/* Widths in basic units. */
 	size_t	 vis;       /* Visual position of the current character. */
@@ -271,17 +382,35 @@ term_fill(struct termp *p, size_t *nbr, size_t *vbr, size_t vtarget)
 	size_t	 ic;        /* Byte index in the input buffer. */
 	int	 breakline; /* Break at the end of this word. */
 	int	 graph;     /* Last character was non-blank. */
+	uint32_t cntrl;     /* Current control code. */
+	size_t	 ncntrl;    /* Number of control codes seen. */
+	size_t   nseen;     /* Number of characters seen. */
 
+	ncntrl = nseen = 0;
+	cntrl = 0;
 	*nbr = *vbr = vis = 0;
 	breakline = graph = 0;
 	taboff = p->tcol->taboff;
-	enw = (*p->getwidth)(p, ' ');
+	enw = (*p->getwidth)(p, ' ', cntrl);
 	vtarget += enw / 2;
+
 	for (ic = p->tcol->col; ic < p->tcol->lastcol; ic++) {
+		nseen++;
+		/*
+		 * Keep track of the current control code.  This may be passed
+		 * into the width functions to get the correct width: PS is
+		 * variable-width, so it will be different depending upon the
+		 * font mode.
+		 */
+		if (TERMBIT_ACTIVE(p->tcol->buf[ic])) {
+			cntrl = p->tcol->buf[ic];
+			ncntrl++;
+		}
+
 		switch (p->tcol->buf[ic]) {
 		case '\b':  /* Escape \o (overstrike) or backspace markup. */
 			assert(ic > 0);
-			vis -= (*p->getwidth)(p, p->tcol->buf[ic - 1]);
+			vis -= (*p->getwidth)(p, p->tcol->buf[ic - 1], cntrl);
 			continue;
 
 		case ' ':
@@ -313,7 +442,7 @@ term_fill(struct termp *p, size_t *nbr, size_t *vbr, size_t vtarget)
 			 * hyphen such that we get the correct width.
 			 */
 			p->tcol->buf[ic] = '-';
-			vis += (*p->getwidth)(p, '-');
+			vis += (*p->getwidth)(p, '-', cntrl);
 			if (vis > vtarget) {
 				ic++;
 				break;
@@ -342,7 +471,7 @@ term_fill(struct termp *p, size_t *nbr, size_t *vbr, size_t vtarget)
 				p->tcol->buf[ic] = ' ';
 				/* FALLTHROUGH */
 			default:  /* Printable character. */
-				vis += (*p->getwidth)(p, p->tcol->buf[ic]);
+				vis += (*p->getwidth)(p, p->tcol->buf[ic], cntrl);
 				break;
 			}
 			graph = 1;
@@ -363,6 +492,14 @@ term_fill(struct termp *p, size_t *nbr, size_t *vbr, size_t vtarget)
 		*nbr = ic;
 		*vbr = vis;
 	}
+
+	/*
+	 * If no data was seen, or if there was data in the sequence (and not
+	 * entirely control codes), this is no longer a silent run.
+	 */
+
+	if (nseen == 0 || nseen != ncntrl)
+		*silent = 0;
 }
 
 /*
@@ -371,20 +508,18 @@ term_fill(struct termp *p, size_t *nbr, size_t *vbr, size_t vtarget)
  * and an input string length of  nbr  bytes.
  */
 static void
-term_field(struct termp *p, size_t vbl, size_t nbr)
+term_field(struct termp *p, size_t vbl, size_t nbr, uint32_t *cntrl)
 {
 	/* Widths in basic units. */
 	size_t	 vis;	/* Visual position of the current character. */
 	size_t	 vt;	/* Visual position including tab offset. */
 	size_t	 dv;	/* Visual width of the current character. */
 	int	 taboff; /* Temporary offset for literal tabs. */
-
 	size_t	 ic;	/* Byte position in the input buffer. */
 
 	vis = 0;
 	taboff = p->tcol->taboff;
 	for (ic = p->tcol->col; ic < nbr; ic++) {
-
 		/*
 		 * To avoid the printing of trailing whitespace,
 		 * do not print whitespace right away, only count it.
@@ -396,7 +531,7 @@ term_field(struct termp *p, size_t vbl, size_t nbr)
 		case ASCII_NBRZW:
 			continue;
 		case ASCII_TABREF:
-			taboff = -vis - (*p->getwidth)(p, ' ');
+			taboff = -vis - (*p->getwidth)(p, ' ', *cntrl);
 			continue;
 		case '\t':
 		case ' ':
@@ -408,7 +543,7 @@ term_field(struct termp *p, size_t vbl, size_t nbr)
 					vt = vis + taboff;
 				dv = term_tab_next(vt) - vt;
 			} else
-				dv = (*p->getwidth)(p, ' ');
+				dv = (*p->getwidth)(p, ' ', *cntrl);
 			vbl += dv;
 			vis += dv;
 			continue;
@@ -417,11 +552,21 @@ term_field(struct termp *p, size_t vbl, size_t nbr)
 		}
 
 		/*
+		 * Keep track of the current control code.  This may be passed
+		 * into the width functions to get the correct width: PS is
+		 * variable-width, so it will be different depending upon the
+		 * font mode.
+		 */
+		if (TERMBIT_ACTIVE(p->tcol->buf[ic]))
+			*cntrl = p->tcol->buf[ic];
+
+
+		/*
 		 * We found a non-blank character to print,
 		 * so write preceding white space now.
 		 */
 
-		if (vbl > 0) {
+		if (vbl > 0 && !TERMBIT_ACTIVE(p->tcol->buf[ic])) {
 			(*p->advance)(p, vbl);
 			vbl = 0;
 		}
@@ -430,11 +575,15 @@ term_field(struct termp *p, size_t vbl, size_t nbr)
 
 		(*p->letter)(p, p->tcol->buf[ic]);
 		if (p->tcol->buf[ic] == '\b') {
-			dv = (*p->getwidth)(p, p->tcol->buf[ic - 1]);
+			/*
+			 * FIXME: if the overstrike follows a control
+			 * character, this will not behave properly.
+			 */
+			dv = (*p->getwidth)(p, p->tcol->buf[ic - 1], *cntrl);
 			p->viscol -= dv;
 			vis -= dv;
 		} else {
-			dv = (*p->getwidth)(p, p->tcol->buf[ic]);
+			dv = (*p->getwidth)(p, p->tcol->buf[ic], *cntrl);
 			p->viscol += dv;
 			vis += dv;
 		}
@@ -447,19 +596,33 @@ term_field(struct termp *p, size_t vbl, size_t nbr)
  * and end the output line.
  */
 static void
-endline(struct termp *p)
+endline(struct termp *p, uint32_t cntrl)
 {
 	if ((p->flags & (TERMP_NEWMC | TERMP_ENDMC)) == TERMP_ENDMC) {
 		p->mc = NULL;
 		p->flags &= ~TERMP_ENDMC;
 	}
 	if (p->mc != NULL) {
+		/*
+		 * This requires special handling.  The terminal driver may
+		 * already have a control code set internally.  It must
+		 * be temporarily unset, then reset afterward.
+		 *
+		 * FIXME: get the control code directly from the terminal
+		 * driver, so that it doesn't need to be hauled around.
+		 *
+		 * TODO: URLs?
+		 */
+		if (TERMBIT_ACTIVE(cntrl))
+			(*p->letter)(p, TERMBIT_SET_SINGLE(TERMBITS_SET));
 		if (p->viscol > 0 && p->viscol <= p->maxrmargin)
 			(*p->advance)(p,
 			    p->maxrmargin - p->viscol + term_len(p, 1));
 		p->flags |= TERMP_NOBUF | TERMP_NOSPACE;
 		term_word(p, p->mc);
 		p->flags &= ~(TERMP_NOBUF | TERMP_NEWMC);
+		if (TERMBIT_ACTIVE(cntrl))
+			(*p->letter)(p, cntrl);
 	}
 	(*p->endline)(p);
 }
@@ -511,7 +674,7 @@ void
 term_fontrepl(struct termp *p, enum termfont f)
 {
 	p->fontl = p->fontq[p->fonti];
-	if (p->fontibi && f == TERMFONT_UNDER)
+	if (p->fontibi && (f == TERMFONT_UNDER || f == TERMFONT_ITALIC))
 		f = TERMFONT_BI;
 	p->fontq[p->fonti] = f;
 }
@@ -567,7 +730,8 @@ term_word(struct termp *p, const char *word)
 	int		 sz;		/* Argument length in bytes. */
 	int		 uc;		/* Unicode codepoint number. */
 	int		 bu;		/* Width in basic units. */
-	enum mandoc_esc	 esc;
+	enum mandoc_esc	 esc;		/* A pending roff escape. */
+	uint32_t	 cntrl = 0;	/* Current control code. */
 
 	if ((p->flags & TERMP_NOBUF) == 0) {
 		if ((p->flags & TERMP_NOSPACE) == 0) {
@@ -588,10 +752,13 @@ term_word(struct termp *p, const char *word)
 		p->skipvsp = 0;
 	}
 
-	while ('\0' != *word) {
-		if ('\\' != *word) {
-			if (TERMP_NBRWORD & p->flags) {
-				if (' ' == *word) {
+	while (*word != '\0') {
+		if (cntrl)
+			term_cntrl_close(p);
+		cntrl = term_cntrl_open(p);
+		if (*word != '\\') {
+			if (p->flags & TERMP_NBRWORD) {
+				if (*word == ' ') {
 					encode(p, nbrsp, 1);
 					word++;
 					continue;
@@ -636,21 +803,27 @@ term_word(struct termp *p, const char *word)
 		case ESCAPE_UNDEF:
 			uc = *seq;
 			break;
-		case ESCAPE_FONTBOLD:
 		case ESCAPE_FONTCB:
+			term_fontrepl(p, TERMFONT_CB);
+			continue;
+		case ESCAPE_FONTBOLD:
 			term_fontrepl(p, TERMFONT_BOLD);
 			continue;
 		case ESCAPE_FONTITALIC:
+			term_fontrepl(p, TERMFONT_ITALIC);
+			continue;
 		case ESCAPE_FONTCI:
-			term_fontrepl(p, TERMFONT_UNDER);
+			term_fontrepl(p, TERMFONT_CI);
 			continue;
 		case ESCAPE_FONTBI:
 			term_fontrepl(p, TERMFONT_BI);
 			continue;
 		case ESCAPE_FONT:
-		case ESCAPE_FONTCR:
 		case ESCAPE_FONTROMAN:
 			term_fontrepl(p, TERMFONT_NONE);
+			continue;
+		case ESCAPE_FONTCR:
+			term_fontrepl(p, TERMFONT_CR);
 			continue;
 		case ESCAPE_FONTPREV:
 			term_fontlast(p);
@@ -754,10 +927,10 @@ term_word(struct termp *p, const char *word)
 				uc = '_';
 			if (p->enc == TERMENC_ASCII) {
 				cp = ascii_uc2str(uc);
-				csz = term_strlen(p, cp);
+				csz = term_strlen(p, cp, TERMFONT_NONE);
 				ssz = strlen(cp);
 			} else
-				csz = (*p->getwidth)(p, uc);
+				csz = (*p->getwidth)(p, uc, cntrl);
 			while (lsz > 0) {
 				if (p->enc == TERMENC_ASCII)
 					encode(p, cp, ssz);
@@ -818,6 +991,8 @@ term_word(struct termp *p, const char *word)
 		}
 	}
 	p->flags &= ~TERMP_NBRWORD;
+	if (cntrl)
+		term_cntrl_close(p);
 }
 
 static void
@@ -861,19 +1036,12 @@ term_tab_ref(struct termp *p)
 static void
 encode1(struct termp *p, int c)
 {
-	enum termfont	  f;
-
 	if (p->flags & TERMP_NOBUF) {
 		(*p->letter)(p, c);
 		return;
 	}
-
 	if (p->col + 7 >= p->tcol->maxcols)
 		adjbuf(p->tcol, p->col + 7);
-
-	f = (c == ASCII_HYPH || c > 127 || isgraph(c)) ?
-	    p->fontq[p->fonti] : TERMFONT_NONE;
-
 	if (p->flags & TERMP_BACKBEFORE) {
 		if (p->tcol->buf[p->col - 1] == ' ' ||
 		    p->tcol->buf[p->col - 1] == '\t')
@@ -881,17 +1049,6 @@ encode1(struct termp *p, int c)
 		else
 			p->tcol->buf[p->col++] = '\b';
 		p->flags &= ~TERMP_BACKBEFORE;
-	}
-	if (f == TERMFONT_UNDER || f == TERMFONT_BI) {
-		p->tcol->buf[p->col++] = '_';
-		p->tcol->buf[p->col++] = '\b';
-	}
-	if (f == TERMFONT_BOLD || f == TERMFONT_BI) {
-		if (c == ASCII_HYPH)
-			p->tcol->buf[p->col++] = '-';
-		else
-			p->tcol->buf[p->col++] = c;
-		p->tcol->buf[p->col++] = '\b';
 	}
 	if (p->tcol->lastcol <= p->col || (c != ' ' && c != ASCII_NBRSP))
 		p->tcol->buf[p->col] = c;
@@ -971,21 +1128,31 @@ term_setwidth(struct termp *p, const char *wstr)
 size_t
 term_len(const struct termp *p, size_t sz)
 {
-	return (*p->getwidth)(p, ' ') * sz;
+	return (*p->getwidth)(p, ' ', 0) * sz;
 }
 
+/*
+ * Get the width of the given character `c` (which may be a control character,
+ * in which case it's zero).  Use the given termfont to establish the width.
+ * If "skip" is set, return a zero-width lookup and unset the "skip" status.
+ * This is used exclusively in term_strlen().
+ */
 static size_t
-cond_width(const struct termp *p, int c, int *skip)
+cond_width(const struct termp *p, int c, int *skip, enum termfont f)
 {
 	if (*skip) {
 		(*skip) = 0;
 		return 0;
 	} else
-		return (*p->getwidth)(p, c);
+		return (*p->getwidth)(p, c, term_cntrl_bits(f));
 }
 
+/*
+ * Evaluate the length of the string "cp" from the underlying device (e.g.,
+ * using ps_getwidth() indirectly).  Use "f" as the font hint.
+ */
 size_t
-term_strlen(const struct termp *p, const char *cp)
+term_strlen(const struct termp *p, const char *cp, enum termfont f)
 {
 	const char	*seq;		/* Escape sequence argument. */
 	const char	*rhs;		/* String to be printed. */
@@ -1002,7 +1169,7 @@ term_strlen(const struct termp *p, const char *cp)
 	int		 skip;		/* Number of bytes to skip. */
 
 	int		 uc;		/* Unicode codepoint number. */
-	enum mandoc_esc	 esc;
+	enum mandoc_esc	 esc;		/* Current escape value. */
 
 	static const char rej[] = { '\\', ASCII_NBRSP, ASCII_NBRZW,
 		ASCII_BREAK, ASCII_HYPH, ASCII_TABREF, '\0' };
@@ -1015,16 +1182,20 @@ term_strlen(const struct termp *p, const char *cp)
 
 	sz = 0;
 	skip = 0;
-	while ('\0' != *cp) {
+	while (*cp != '\0') {
 		rsz = strcspn(cp, rej);
 		for (i = 0; i < rsz; i++)
-			sz += cond_width(p, *cp++, &skip);
+			sz += cond_width(p, *cp++, &skip, f);
 
 		switch (*cp) {
 		case '\\':
 			cp++;
 			rhs = NULL;
 			esc = mandoc_escape(&cp, &seq, &ssz);
+			/*
+			 * TODO: let font changes affect the current state of
+			 * our font mode lookup.
+			 */
 			switch (esc) {
 			case ESCAPE_UNICODE:
 				uc = mchars_num2uc(seq + 1, ssz - 1);
@@ -1042,7 +1213,7 @@ term_strlen(const struct termp *p, const char *cp)
 				} else {
 					uc = mchars_spec2cp(seq, ssz);
 					if (uc > 0)
-						sz += cond_width(p, uc, &skip);
+						sz += cond_width(p, uc, &skip, f);
 				}
 				continue;
 			case ESCAPE_UNDEF:
@@ -1074,7 +1245,7 @@ term_strlen(const struct termp *p, const char *cp)
 						mandoc_escape(&seq, NULL, NULL);
 						continue;
 					}
-					this_sz = (*p->getwidth)(p, *seq++);
+					this_sz = (*p->getwidth)(p, *seq++, 0);
 					if (max_sz < this_sz)
 						max_sz = this_sz;
 				}
@@ -1097,7 +1268,7 @@ term_strlen(const struct termp *p, const char *cp)
 					if ((uc < 0x20 && uc != 0x09) ||
 					    (uc > 0x7E && uc < 0xA0))
 						uc = 0xFFFD;
-					sz += cond_width(p, uc, &skip);
+					sz += cond_width(p, uc, &skip, f);
 					continue;
 				}
 			}
@@ -1113,14 +1284,14 @@ term_strlen(const struct termp *p, const char *cp)
 			 */
 
 			for (i = 0; i < rsz; i++)
-				sz += (*p->getwidth)(p, *rhs++);
+				sz += (*p->getwidth)(p, *rhs++, 0);
 			break;
 		case ASCII_NBRSP:
-			sz += cond_width(p, ' ', &skip);
+			sz += cond_width(p, ' ', &skip, f);
 			cp++;
 			break;
 		case ASCII_HYPH:
-			sz += cond_width(p, '-', &skip);
+			sz += cond_width(p, '-', &skip, f);
 			cp++;
 			break;
 		default:
