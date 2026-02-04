@@ -31,17 +31,25 @@
 #include "roff.h"
 #include "mdoc.h"
 #include "main.h"
+#include "manconf.h"
+#include "out.h"
+#include "term.h"
+#include "tbl.h"
+
+struct	md {
+	struct termp	 *ascii;
+};
 
 struct	md_act {
-	int		(*cond)(struct roff_node *);
-	int		(*pre)(struct roff_node *);
-	void		(*post)(struct roff_node *);
+	int		(*cond)(struct md *, struct roff_node *);
+	int		(*pre)(struct md *, struct roff_node *);
+	void		(*post)(struct md *, struct roff_node *);
 	const char	 *prefix; /* pre-node string constant */
 	const char	 *suffix; /* post-node string constant */
 };
 
-static	void	 md_nodelist(struct roff_node *);
-static	void	 md_node(struct roff_node *);
+static	void	 md_nodelist(struct md *, struct roff_node *);
+static	void	 md_node(struct md *, struct roff_node *);
 static	const char *md_stack(char);
 static	void	 md_preword(void);
 static	void	 md_rawword(const char *);
@@ -50,65 +58,65 @@ static	void	 md_named(const char *);
 static	void	 md_char(unsigned char);
 static	void	 md_uri(const char *);
 
-static	int	 md_cond_head(struct roff_node *);
-static	int	 md_cond_body(struct roff_node *);
+static	int	 md_cond_head(struct md *, struct roff_node *);
+static	int	 md_cond_body(struct md *, struct roff_node *);
 
-static	int	 md_pre_abort(struct roff_node *);
-static	int	 md_pre_raw(struct roff_node *);
-static	int	 md_pre_word(struct roff_node *);
-static	int	 md_pre_skip(struct roff_node *);
-static	void	 md_pre_syn(struct roff_node *);
-static	int	 md_pre_An(struct roff_node *);
-static	int	 md_pre_Ap(struct roff_node *);
-static	int	 md_pre_Bd(struct roff_node *);
-static	int	 md_pre_Bk(struct roff_node *);
-static	int	 md_pre_Bl(struct roff_node *);
-static	int	 md_pre_D1(struct roff_node *);
-static	int	 md_pre_Dl(struct roff_node *);
-static	int	 md_pre_En(struct roff_node *);
-static	int	 md_pre_Eo(struct roff_node *);
-static	int	 md_pre_Fa(struct roff_node *);
-static	int	 md_pre_Fd(struct roff_node *);
-static	int	 md_pre_Fn(struct roff_node *);
-static	int	 md_pre_Fo(struct roff_node *);
-static	int	 md_pre_In(struct roff_node *);
-static	int	 md_pre_It(struct roff_node *);
-static	int	 md_pre_Lk(struct roff_node *);
-static	int	 md_pre_Mt(struct roff_node *);
-static	int	 md_pre_Nd(struct roff_node *);
-static	int	 md_pre_Nm(struct roff_node *);
-static	int	 md_pre_No(struct roff_node *);
-static	int	 md_pre_Ns(struct roff_node *);
-static	int	 md_pre_Pp(struct roff_node *);
-static	int	 md_pre_Rs(struct roff_node *);
-static	int	 md_pre_Sh(struct roff_node *);
-static	int	 md_pre_Sm(struct roff_node *);
-static	int	 md_pre_Vt(struct roff_node *);
-static	int	 md_pre_Xr(struct roff_node *);
-static	int	 md_pre__R(struct roff_node *);
-static	int	 md_pre__T(struct roff_node *);
-static	int	 md_pre_br(struct roff_node *);
+static	int	 md_pre_abort(struct md *, struct roff_node *);
+static	int	 md_pre_raw(struct md *, struct roff_node *);
+static	int	 md_pre_word(struct md *, struct roff_node *);
+static	int	 md_pre_skip(struct md *, struct roff_node *);
+static	void	 md_pre_syn(struct md *, struct roff_node *);
+static	int	 md_pre_An(struct md *, struct roff_node *);
+static	int	 md_pre_Ap(struct md *, struct roff_node *);
+static	int	 md_pre_Bd(struct md *, struct roff_node *);
+static	int	 md_pre_Bk(struct md *, struct roff_node *);
+static	int	 md_pre_Bl(struct md *, struct roff_node *);
+static	int	 md_pre_D1(struct md *, struct roff_node *);
+static	int	 md_pre_Dl(struct md *, struct roff_node *);
+static	int	 md_pre_En(struct md *, struct roff_node *);
+static	int	 md_pre_Eo(struct md *, struct roff_node *);
+static	int	 md_pre_Fa(struct md *, struct roff_node *);
+static	int	 md_pre_Fd(struct md *, struct roff_node *);
+static	int	 md_pre_Fn(struct md *, struct roff_node *);
+static	int	 md_pre_Fo(struct md *, struct roff_node *);
+static	int	 md_pre_In(struct md *, struct roff_node *);
+static	int	 md_pre_It(struct md *, struct roff_node *);
+static	int	 md_pre_Lk(struct md *, struct roff_node *);
+static	int	 md_pre_Mt(struct md *, struct roff_node *);
+static	int	 md_pre_Nd(struct md *, struct roff_node *);
+static	int	 md_pre_Nm(struct md *, struct roff_node *);
+static	int	 md_pre_No(struct md *, struct roff_node *);
+static	int	 md_pre_Ns(struct md *, struct roff_node *);
+static	int	 md_pre_Pp(struct md *, struct roff_node *);
+static	int	 md_pre_Rs(struct md *, struct roff_node *);
+static	int	 md_pre_Sh(struct md *, struct roff_node *);
+static	int	 md_pre_Sm(struct md *, struct roff_node *);
+static	int	 md_pre_Vt(struct md *, struct roff_node *);
+static	int	 md_pre_Xr(struct md *, struct roff_node *);
+static	int	 md_pre__R(struct md *, struct roff_node *);
+static	int	 md_pre__T(struct md *, struct roff_node *);
+static	int	 md_pre_br(struct md *, struct roff_node *);
 
-static	void	 md_post_raw(struct roff_node *);
-static	void	 md_post_word(struct roff_node *);
-static	void	 md_post_pc(struct roff_node *);
-static	void	 md_post_Bk(struct roff_node *);
-static	void	 md_post_Bl(struct roff_node *);
-static	void	 md_post_D1(struct roff_node *);
-static	void	 md_post_En(struct roff_node *);
-static	void	 md_post_Eo(struct roff_node *);
-static	void	 md_post_Fa(struct roff_node *);
-static	void	 md_post_Fd(struct roff_node *);
-static	void	 md_post_Fl(struct roff_node *);
-static	void	 md_post_Fn(struct roff_node *);
-static	void	 md_post_Fo(struct roff_node *);
-static	void	 md_post_In(struct roff_node *);
-static	void	 md_post_It(struct roff_node *);
-static	void	 md_post_Lb(struct roff_node *);
-static	void	 md_post_Nm(struct roff_node *);
-static	void	 md_post_Pf(struct roff_node *);
-static	void	 md_post_Vt(struct roff_node *);
-static	void	 md_post__T(struct roff_node *);
+static	void	 md_post_raw(struct md *, struct roff_node *);
+static	void	 md_post_word(struct md *, struct roff_node *);
+static	void	 md_post_pc(struct md *, struct roff_node *);
+static	void	 md_post_Bk(struct md *, struct roff_node *);
+static	void	 md_post_Bl(struct md *, struct roff_node *);
+static	void	 md_post_D1(struct md *, struct roff_node *);
+static	void	 md_post_En(struct md *, struct roff_node *);
+static	void	 md_post_Eo(struct md *, struct roff_node *);
+static	void	 md_post_Fa(struct md *, struct roff_node *);
+static	void	 md_post_Fd(struct md *, struct roff_node *);
+static	void	 md_post_Fl(struct md *, struct roff_node *);
+static	void	 md_post_Fn(struct md *, struct roff_node *);
+static	void	 md_post_Fo(struct md *, struct roff_node *);
+static	void	 md_post_In(struct md *, struct roff_node *);
+static	void	 md_post_It(struct md *, struct roff_node *);
+static	void	 md_post_Lb(struct md *, struct roff_node *);
+static	void	 md_post_Nm(struct md *, struct roff_node *);
+static	void	 md_post_Pf(struct md *, struct roff_node *);
+static	void	 md_post_Vt(struct md *, struct roff_node *);
+static	void	 md_post__T(struct md *, struct roff_node *);
 
 static	const struct md_act md_acts[MDOC_MAX - MDOC_Dd] = {
 	{ NULL, NULL, NULL, NULL, NULL }, /* Dd */
@@ -269,6 +277,10 @@ md_act(enum roff_tok tok)
 void
 markdown_mdoc(void *arg, const struct roff_meta *mdoc)
 {
+	struct md	md;
+
+	memset(&md, 0, sizeof(struct md));
+
 	outflags = MD_Sm;
 	md_word(mdoc->title);
 	if (mdoc->msec != NULL) {
@@ -286,7 +298,7 @@ markdown_mdoc(void *arg, const struct roff_meta *mdoc)
 	}
 	outflags |= MD_sp;
 
-	md_nodelist(mdoc->first->child);
+	md_nodelist(&md, mdoc->first->child);
 
 	outflags |= MD_sp;
 	md_word(mdoc->os);
@@ -304,17 +316,18 @@ markdown_mdoc(void *arg, const struct roff_meta *mdoc)
 }
 
 static void
-md_nodelist(struct roff_node *n)
+md_nodelist(struct md *md, struct roff_node *n)
 {
 	while (n != NULL) {
-		md_node(n);
+		md_node(md, n);
 		n = n->next;
 	}
 }
 
 static void
-md_node(struct roff_node *n)
+md_node(struct md *md, struct roff_node *n)
 {
+	struct manoutput	 opts;
 	const struct md_act	*act;
 	int			 cond, process_children, saveflags;
 
@@ -333,7 +346,7 @@ md_node(struct roff_node *n)
 	process_children = 1;
 	n->flags &= ~NODE_ENDED;
 
-	if (n->type == ROFFT_EQN || n->type == ROFFT_TBL) {
+	if (n->type == ROFFT_EQN) {
 		mandoc_msg(n->type == ROFFT_EQN ? MANDOCERR_EQN_TMARKDOWN :
 		    MANDOCERR_TBL_TMARKDOWN, n->line, n->pos, NULL);
 		saveflags = outflags & (MD_Sm | MD_Bk | MD_An_split |
@@ -360,13 +373,41 @@ md_node(struct roff_node *n)
 			outflags &= ~(MD_spc | MD_spc_force);
 		else if (outflags & MD_Sm)
 			outflags |= MD_spc;
+	} else if (n->type == ROFFT_TBL) {
+		/*
+		 * If this is an equation or a table, use code blocks
+		 * and shunt to the terminal output.  This is because
+		 * markdown is not capable of natively rendering the
+		 * breadth of tables that tbl(5) can represent, and the
+		 * equation language is fundamentally incompatible.
+		 */
+
+		if (n->span->prev == NULL) {
+			outflags |=  MD_sp;
+			md_preword();
+			assert(md->ascii == NULL);
+			memset(&opts, 0, sizeof(struct manoutput));
+			opts.encoding = (char *)"none";
+			md->ascii = utf8_alloc(&opts);
+			md->ascii->tcol->rmargin =
+			    md->ascii->maxrmargin =
+			    md->ascii->defrmargin;
+			puts("```");
+		}
+		term_tbl(md->ascii, n->span);
+		if (n->span->next == NULL) {
+			term_flushln(md->ascii);
+			puts("```");
+			term_free(md->ascii);
+			md->ascii = NULL;
+		}
 	} else if (n->tok < ROFF_MAX) {
 		switch (n->tok) {
 		case ROFF_br:
-			process_children = md_pre_br(n);
+			process_children = md_pre_br(md, n);
 			break;
 		case ROFF_sp:
-			process_children = md_pre_Pp(n);
+			process_children = md_pre_Pp(md, n);
 			break;
 		default:
 			process_children = 0;
@@ -374,20 +415,20 @@ md_node(struct roff_node *n)
 		}
 	} else {
 		act = md_act(n->tok);
-		cond = act->cond == NULL || (*act->cond)(n);
+		cond = act->cond == NULL || (*act->cond)(md, n);
 		if (cond && act->pre != NULL &&
 		    (n->end == ENDBODY_NOT || n->child != NULL))
-			process_children = (*act->pre)(n);
+			process_children = (*act->pre)(md, n);
 	}
 
 	if (process_children && n->child != NULL)
-		md_nodelist(n->child);
+		md_nodelist(md, n->child);
 
 	if (n->flags & NODE_ENDED)
 		return;
 
 	if (cond && act->post != NULL)
-		(*act->post)(n);
+		(*act->post)(md, n);
 
 	if (n->end != ENDBODY_NOT)
 		n->body->flags |= NODE_ENDED;
@@ -751,25 +792,25 @@ md_char(unsigned char c)
 }
 
 static int
-md_cond_head(struct roff_node *n)
+md_cond_head(struct md *md, struct roff_node *n)
 {
 	return n->type == ROFFT_HEAD;
 }
 
 static int
-md_cond_body(struct roff_node *n)
+md_cond_body(struct md *md, struct roff_node *n)
 {
 	return n->type == ROFFT_BODY;
 }
 
 static int
-md_pre_abort(struct roff_node *n)
+md_pre_abort(struct md *md, struct roff_node *n)
 {
 	abort();
 }
 
 static int
-md_pre_raw(struct roff_node *n)
+md_pre_raw(struct md *md, struct roff_node *n)
 {
 	const char	*prefix;
 
@@ -783,7 +824,7 @@ md_pre_raw(struct roff_node *n)
 }
 
 static void
-md_post_raw(struct roff_node *n)
+md_post_raw(struct md *md, struct roff_node *n)
 {
 	const char	*suffix;
 
@@ -796,7 +837,7 @@ md_post_raw(struct roff_node *n)
 }
 
 static int
-md_pre_word(struct roff_node *n)
+md_pre_word(struct md *md, struct roff_node *n)
 {
 	const char	*prefix;
 
@@ -808,7 +849,7 @@ md_pre_word(struct roff_node *n)
 }
 
 static void
-md_post_word(struct roff_node *n)
+md_post_word(struct md *md, struct roff_node *n)
 {
 	const char	*suffix;
 
@@ -819,11 +860,11 @@ md_post_word(struct roff_node *n)
 }
 
 static void
-md_post_pc(struct roff_node *n)
+md_post_pc(struct md *md, struct roff_node *n)
 {
 	struct roff_node *nn;
 
-	md_post_raw(n);
+	md_post_raw(md, n);
 	if (n->parent->tok != MDOC_Rs)
 		return;
 
@@ -840,13 +881,13 @@ md_post_pc(struct roff_node *n)
 }
 
 static int
-md_pre_skip(struct roff_node *n)
+md_pre_skip(struct md *md, struct roff_node *n)
 {
 	return 0;
 }
 
 static void
-md_pre_syn(struct roff_node *n)
+md_pre_syn(struct md *md, struct roff_node *n)
 {
 	struct roff_node *np;
 
@@ -883,7 +924,7 @@ md_pre_syn(struct roff_node *n)
 }
 
 static int
-md_pre_An(struct roff_node *n)
+md_pre_An(struct md *md, struct roff_node *n)
 {
 	switch (n->norm->An.auth) {
 	case AUTH_split:
@@ -905,7 +946,7 @@ md_pre_An(struct roff_node *n)
 }
 
 static int
-md_pre_Ap(struct roff_node *n)
+md_pre_Ap(struct md *md, struct roff_node *n)
 {
 	outflags &= ~MD_spc;
 	md_word("'");
@@ -914,19 +955,19 @@ md_pre_Ap(struct roff_node *n)
 }
 
 static int
-md_pre_Bd(struct roff_node *n)
+md_pre_Bd(struct md *md, struct roff_node *n)
 {
 	switch (n->norm->Bd.type) {
 	case DISP_unfilled:
 	case DISP_literal:
-		return md_pre_Dl(n);
+		return md_pre_Dl(md, n);
 	default:
-		return md_pre_D1(n);
+		return md_pre_D1(md, n);
 	}
 }
 
 static int
-md_pre_Bk(struct roff_node *n)
+md_pre_Bk(struct md *md, struct roff_node *n)
 {
 	switch (n->type) {
 	case ROFFT_BLOCK:
@@ -940,33 +981,33 @@ md_pre_Bk(struct roff_node *n)
 }
 
 static void
-md_post_Bk(struct roff_node *n)
+md_post_Bk(struct md *md, struct roff_node *n)
 {
 	if (n->type == ROFFT_BODY)
 		outflags &= ~MD_Bk;
 }
 
 static int
-md_pre_Bl(struct roff_node *n)
+md_pre_Bl(struct md *md, struct roff_node *n)
 {
 	n->norm->Bl.count = 0;
 	if (n->norm->Bl.type == LIST_column)
-		md_pre_Dl(n);
+		md_pre_Dl(md, n);
 	outflags |= MD_sp;
 	return 1;
 }
 
 static void
-md_post_Bl(struct roff_node *n)
+md_post_Bl(struct md *md, struct roff_node *n)
 {
 	n->norm->Bl.count = 0;
 	if (n->norm->Bl.type == LIST_column)
-		md_post_D1(n);
+		md_post_D1(md, n);
 	outflags |= MD_sp;
 }
 
 static int
-md_pre_D1(struct roff_node *n)
+md_pre_D1(struct md *md, struct roff_node *n)
 {
 	/*
 	 * Markdown blockquote syntax does not work inside code blocks.
@@ -984,7 +1025,7 @@ md_pre_D1(struct roff_node *n)
 }
 
 static void
-md_post_D1(struct roff_node *n)
+md_post_D1(struct md *md, struct roff_node *n)
 {
 	md_stack((char)-1);
 	if (code_blocks)
@@ -995,7 +1036,7 @@ md_post_D1(struct roff_node *n)
 }
 
 static int
-md_pre_Dl(struct roff_node *n)
+md_pre_Dl(struct md *md, struct roff_node *n)
 {
 	/*
 	 * Markdown code block syntax does not work inside blockquotes.
@@ -1013,7 +1054,7 @@ md_pre_Dl(struct roff_node *n)
 }
 
 static int
-md_pre_En(struct roff_node *n)
+md_pre_En(struct md *md, struct roff_node *n)
 {
 	if (n->norm->Es == NULL ||
 	    n->norm->Es->child == NULL)
@@ -1025,7 +1066,7 @@ md_pre_En(struct roff_node *n)
 }
 
 static void
-md_post_En(struct roff_node *n)
+md_post_En(struct md *md, struct roff_node *n)
 {
 	if (n->norm->Es == NULL ||
 	    n->norm->Es->child == NULL ||
@@ -1037,7 +1078,7 @@ md_post_En(struct roff_node *n)
 }
 
 static int
-md_pre_Eo(struct roff_node *n)
+md_pre_Eo(struct md *md, struct roff_node *n)
 {
 	if (n->end == ENDBODY_NOT &&
 	    n->parent->head->child == NULL &&
@@ -1052,7 +1093,7 @@ md_pre_Eo(struct roff_node *n)
 }
 
 static void
-md_post_Eo(struct roff_node *n)
+md_post_Eo(struct md *md, struct roff_node *n)
 {
 	if (n->end != ENDBODY_NOT) {
 		outflags |= MD_spc;
@@ -1069,7 +1110,7 @@ md_post_Eo(struct roff_node *n)
 }
 
 static int
-md_pre_Fa(struct roff_node *n)
+md_pre_Fa(struct md *md, struct roff_node *n)
 {
 	int	 am_Fa;
 
@@ -1081,7 +1122,7 @@ md_pre_Fa(struct roff_node *n)
 	while (n != NULL) {
 		md_rawword("*");
 		outflags &= ~MD_spc;
-		md_node(n);
+		md_node(md, n);
 		outflags &= ~MD_spc;
 		md_rawword("*");
 		if ((n = n->next) != NULL)
@@ -1091,7 +1132,7 @@ md_pre_Fa(struct roff_node *n)
 }
 
 static void
-md_post_Fa(struct roff_node *n)
+md_post_Fa(struct md *md, struct roff_node *n)
 {
 	struct roff_node *nn;
 
@@ -1100,54 +1141,54 @@ md_post_Fa(struct roff_node *n)
 }
 
 static int
-md_pre_Fd(struct roff_node *n)
+md_pre_Fd(struct md *md, struct roff_node *n)
 {
-	md_pre_syn(n);
-	md_pre_raw(n);
+	md_pre_syn(md, n);
+	md_pre_raw(md, n);
 	return 1;
 }
 
 static void
-md_post_Fd(struct roff_node *n)
+md_post_Fd(struct md *md, struct roff_node *n)
 {
-	md_post_raw(n);
+	md_post_raw(md, n);
 	outflags |= MD_br;
 }
 
 static void
-md_post_Fl(struct roff_node *n)
+md_post_Fl(struct md *md, struct roff_node *n)
 {
 	struct roff_node *nn;
 
-	md_post_raw(n);
+	md_post_raw(md, n);
 	if (n->child == NULL && (nn = roff_node_next(n)) != NULL &&
 	    nn->type != ROFFT_TEXT && (nn->flags & NODE_LINE) == 0)
 		outflags &= ~MD_spc;
 }
 
 static int
-md_pre_Fn(struct roff_node *n)
+md_pre_Fn(struct md *md, struct roff_node *n)
 {
-	md_pre_syn(n);
+	md_pre_syn(md, n);
 
 	if ((n = n->child) == NULL)
 		return 0;
 
 	md_rawword("**");
 	outflags &= ~MD_spc;
-	md_node(n);
+	md_node(md, n);
 	outflags &= ~MD_spc;
 	md_rawword("**");
 	outflags &= ~MD_spc;
 	md_word("(");
 
 	if ((n = n->next) != NULL)
-		md_pre_Fa(n);
+		md_pre_Fa(md, n);
 	return 0;
 }
 
 static void
-md_post_Fn(struct roff_node *n)
+md_post_Fn(struct md *md, struct roff_node *n)
 {
 	md_word(")");
 	if (n->flags & NODE_SYNPRETTY) {
@@ -1157,16 +1198,16 @@ md_post_Fn(struct roff_node *n)
 }
 
 static int
-md_pre_Fo(struct roff_node *n)
+md_pre_Fo(struct md *md, struct roff_node *n)
 {
 	switch (n->type) {
 	case ROFFT_BLOCK:
-		md_pre_syn(n);
+		md_pre_syn(md, n);
 		break;
 	case ROFFT_HEAD:
 		if (n->child == NULL)
 			return 0;
-		md_pre_raw(n);
+		md_pre_raw(md, n);
 		break;
 	case ROFFT_BODY:
 		outflags &= ~(MD_spc | MD_nl);
@@ -1179,15 +1220,15 @@ md_pre_Fo(struct roff_node *n)
 }
 
 static void
-md_post_Fo(struct roff_node *n)
+md_post_Fo(struct md *md, struct roff_node *n)
 {
 	switch (n->type) {
 	case ROFFT_HEAD:
 		if (n->child != NULL)
-			md_post_raw(n);
+			md_post_raw(md, n);
 		break;
 	case ROFFT_BODY:
-		md_post_Fn(n);
+		md_post_Fn(md, n);
 		break;
 	default:
 		break;
@@ -1195,10 +1236,10 @@ md_post_Fo(struct roff_node *n)
 }
 
 static int
-md_pre_In(struct roff_node *n)
+md_pre_In(struct md *md, struct roff_node *n)
 {
 	if (n->flags & NODE_SYNPRETTY) {
-		md_pre_syn(n);
+		md_pre_syn(md, n);
 		md_rawword("**");
 		outflags &= ~MD_spc;
 		md_word("#include <");
@@ -1212,7 +1253,7 @@ md_pre_In(struct roff_node *n)
 }
 
 static void
-md_post_In(struct roff_node *n)
+md_post_In(struct md *md, struct roff_node *n)
 {
 	if (n->flags & NODE_SYNPRETTY) {
 		outflags &= ~MD_spc;
@@ -1225,7 +1266,7 @@ md_post_In(struct roff_node *n)
 }
 
 static int
-md_pre_It(struct roff_node *n)
+md_pre_It(struct md *md, struct roff_node *n)
 {
 	struct roff_node	*bln;
 
@@ -1289,7 +1330,7 @@ md_pre_It(struct roff_node *n)
 			break;
 		case LIST_tag:
 		case LIST_hang:
-			md_pre_D1(n);
+			md_pre_D1(md, n);
 			break;
 		default:
 			break;
@@ -1302,7 +1343,7 @@ md_pre_It(struct roff_node *n)
 }
 
 static void
-md_post_It(struct roff_node *n)
+md_post_It(struct md *md, struct roff_node *n)
 {
 	struct roff_node	*bln;
 	int			 i, nc;
@@ -1322,7 +1363,7 @@ md_post_It(struct roff_node *n)
 		break;
 	case LIST_tag:
 	case LIST_hang:
-		md_post_D1(n);
+		md_post_D1(md, n);
 		break;
 
 	case LIST_column:
@@ -1360,7 +1401,7 @@ md_post_It(struct roff_node *n)
 }
 
 static void
-md_post_Lb(struct roff_node *n)
+md_post_Lb(struct md *md, struct roff_node *n)
 {
 	if (n->sec == SEC_LIBRARY)
 		outflags |= MD_br;
@@ -1382,7 +1423,7 @@ md_uri(const char *s)
 }
 
 static int
-md_pre_Lk(struct roff_node *n)
+md_pre_Lk(struct md *md, struct roff_node *n)
 {
 	const struct roff_node *link, *descr, *punct;
 
@@ -1422,7 +1463,7 @@ md_pre_Lk(struct roff_node *n)
 }
 
 static int
-md_pre_Mt(struct roff_node *n)
+md_pre_Mt(struct md *md, struct roff_node *n)
 {
 	const struct roff_node *nch;
 
@@ -1445,7 +1486,7 @@ md_pre_Mt(struct roff_node *n)
 }
 
 static int
-md_pre_Nd(struct roff_node *n)
+md_pre_Nd(struct md *md, struct roff_node *n)
 {
 	outflags &= ~MD_nl;
 	outflags |= MD_spc;
@@ -1454,16 +1495,16 @@ md_pre_Nd(struct roff_node *n)
 }
 
 static int
-md_pre_Nm(struct roff_node *n)
+md_pre_Nm(struct md *md, struct roff_node *n)
 {
 	switch (n->type) {
 	case ROFFT_BLOCK:
 		outflags |= MD_Bk;
-		md_pre_syn(n);
+		md_pre_syn(md, n);
 		break;
 	case ROFFT_HEAD:
 	case ROFFT_ELEM:
-		md_pre_raw(n);
+		md_pre_raw(md, n);
 		break;
 	default:
 		break;
@@ -1472,7 +1513,7 @@ md_pre_Nm(struct roff_node *n)
 }
 
 static void
-md_post_Nm(struct roff_node *n)
+md_post_Nm(struct md *md, struct roff_node *n)
 {
 	switch (n->type) {
 	case ROFFT_BLOCK:
@@ -1480,7 +1521,7 @@ md_post_Nm(struct roff_node *n)
 		break;
 	case ROFFT_HEAD:
 	case ROFFT_ELEM:
-		md_post_raw(n);
+		md_post_raw(md, n);
 		break;
 	default:
 		break;
@@ -1488,35 +1529,35 @@ md_post_Nm(struct roff_node *n)
 }
 
 static int
-md_pre_No(struct roff_node *n)
+md_pre_No(struct md *md, struct roff_node *n)
 {
 	outflags |= MD_spc_force;
 	return 1;
 }
 
 static int
-md_pre_Ns(struct roff_node *n)
+md_pre_Ns(struct md *md, struct roff_node *n)
 {
 	outflags &= ~MD_spc;
 	return 0;
 }
 
 static void
-md_post_Pf(struct roff_node *n)
+md_post_Pf(struct md *md, struct roff_node *n)
 {
 	if (n->next != NULL && (n->next->flags & NODE_LINE) == 0)
 		outflags &= ~MD_spc;
 }
 
 static int
-md_pre_Pp(struct roff_node *n)
+md_pre_Pp(struct md *md, struct roff_node *n)
 {
 	outflags |= MD_sp;
 	return 0;
 }
 
 static int
-md_pre_Rs(struct roff_node *n)
+md_pre_Rs(struct md *md, struct roff_node *n)
 {
 	if (n->sec == SEC_SEE_ALSO)
 		outflags |= MD_sp;
@@ -1524,7 +1565,7 @@ md_pre_Rs(struct roff_node *n)
 }
 
 static int
-md_pre_Sh(struct roff_node *n)
+md_pre_Sh(struct md *md, struct roff_node *n)
 {
 	switch (n->type) {
 	case ROFFT_BLOCK:
@@ -1545,7 +1586,7 @@ md_pre_Sh(struct roff_node *n)
 }
 
 static int
-md_pre_Sm(struct roff_node *n)
+md_pre_Sm(struct md *md, struct roff_node *n)
 {
 	if (n->child == NULL)
 		outflags ^= MD_Sm;
@@ -1561,15 +1602,15 @@ md_pre_Sm(struct roff_node *n)
 }
 
 static int
-md_pre_Vt(struct roff_node *n)
+md_pre_Vt(struct md *md, struct roff_node *n)
 {
 	switch (n->type) {
 	case ROFFT_BLOCK:
-		md_pre_syn(n);
+		md_pre_syn(md, n);
 		return 1;
 	case ROFFT_BODY:
 	case ROFFT_ELEM:
-		md_pre_raw(n);
+		md_pre_raw(md, n);
 		return 1;
 	default:
 		return 0;
@@ -1577,12 +1618,12 @@ md_pre_Vt(struct roff_node *n)
 }
 
 static void
-md_post_Vt(struct roff_node *n)
+md_post_Vt(struct md *md, struct roff_node *n)
 {
 	switch (n->type) {
 	case ROFFT_BODY:
 	case ROFFT_ELEM:
-		md_post_raw(n);
+		md_post_raw(md, n);
 		break;
 	default:
 		break;
@@ -1590,24 +1631,24 @@ md_post_Vt(struct roff_node *n)
 }
 
 static int
-md_pre_Xr(struct roff_node *n)
+md_pre_Xr(struct md *md, struct roff_node *n)
 {
 	n = n->child;
 	if (n == NULL)
 		return 0;
-	md_node(n);
+	md_node(md, n);
 	n = n->next;
 	if (n == NULL)
 		return 0;
 	outflags &= ~MD_spc;
 	md_word("(");
-	md_node(n);
+	md_node(md, n);
 	md_word(")");
 	return 0;
 }
 
 static int
-md_pre__R(struct roff_node *n)
+md_pre__R(struct md *md, struct roff_node *n)
 {
 	const unsigned char	*cp;
 	const char		*arg;
@@ -1635,7 +1676,7 @@ md_pre__R(struct roff_node *n)
 }
 
 static int
-md_pre__T(struct roff_node *n)
+md_pre__T(struct md *md, struct roff_node *n)
 {
 	if (n->parent->tok == MDOC_Rs && n->parent->norm->Rs.quote_T)
 		md_word("\"");
@@ -1646,18 +1687,18 @@ md_pre__T(struct roff_node *n)
 }
 
 static void
-md_post__T(struct roff_node *n)
+md_post__T(struct md *md, struct roff_node *n)
 {
 	outflags &= ~MD_spc;
 	if (n->parent->tok == MDOC_Rs && n->parent->norm->Rs.quote_T)
 		md_word("\"");
 	else
 		md_rawword("*");
-	md_post_pc(n);
+	md_post_pc(md, n);
 }
 
 static int
-md_pre_br(struct roff_node *n)
+md_pre_br(struct md *md, struct roff_node *n)
 {
 	outflags |= MD_br;
 	return 0;
