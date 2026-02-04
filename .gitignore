@@ -1,0 +1,11 @@
+*.o
+*.a
+*.old
+Makefile.local
+config.h
+config.log
+config.sed
+demandoc
+man
+mandoc
+soelim
