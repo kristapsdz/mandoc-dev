@@ -101,7 +101,7 @@ static	void		  ps_advance(struct termp *, size_t);
 static	void		  ps_begin(struct termp *);
 static	void		  ps_closepage(struct termp *);
 static	void		  ps_end(struct termp *);
-static	void		  ps_endline(struct termp *);
+static	void		  ps_endline(struct termp *, int);
 static	void		  ps_growbuf(struct termp *, size_t);
 static	void		  ps_letter(struct termp *, uint32_t);
 static	void		  ps_pclose(struct termp *);
@@ -616,9 +616,9 @@ pspdf_alloc(const struct manoutput *outopts, enum termtype type)
 	marginx = (size_t)((double)pagex / 9.0);
 	marginy = (size_t)((double)pagey / 9.0);
 
-	/* Line-height is 1.4em. */
+	/* Line-height is 1.3em. */
 
-	lineheight = PNT2AFM(p, ((double)p->ps->scale * 1.4));
+	lineheight = PNT2AFM(p, ((double)p->ps->scale * 1.3));
 
 	p->ps->width = p->ps->lastwidth = (size_t)pagex;
 	p->ps->height = (size_t)pagey;
@@ -881,13 +881,13 @@ ps_begin(struct termp *p)
 	ps_setfont(p, TERMFONT_NONE);
 
 	(*p->headf)(p, p->argf);
-	(*p->endline)(p);
+	(*p->endline)(p, 0);
 
 	p->ps->pscol = p->ps->left;
 	p->ps->psrow = p->ps->footer;
 
 	(*p->footf)(p, p->argf);
-	(*p->endline)(p);
+	(*p->endline)(p, 0);
 
 	p->ps->flags &= ~PS_MARGINS;
 
@@ -1225,8 +1225,9 @@ ps_advance(struct termp *p, size_t len)
 }
 
 static void
-ps_endline(struct termp *p)
+ps_endline(struct termp *p, int nline)
 {
+	size_t	 lineheight;
 
 	/* Close out any scopes we have open: we're at eoln. */
 
@@ -1253,12 +1254,21 @@ ps_endline(struct termp *p)
 		return;
 
 	/*
+	 * Set our lineheight.  For simply terminating a line (i.e.,
+	 * "nline" is set), just use the lineheight, which is usually
+	 * set at around 1.3em or 1.4em.  However, if adding space
+	 * between paragraphs, use slightly less space.
+	 */
+
+	lineheight = nline ? p->ps->lineheight : (p->ps->lineheight * 3 / 5);
+
+	/*
 	 * Put us down a line.  If we're at the page bottom, spit out a
 	 * showpage and restart our row.
 	 */
 
-	if (p->ps->psrow >= p->ps->lineheight + p->ps->bottom) {
-		p->ps->psrow -= p->ps->lineheight;
+	if (p->ps->psrow >= lineheight + p->ps->bottom) {
+		p->ps->psrow -= lineheight;
 		return;
 	}
 

@@ -56,14 +56,11 @@ static	size_t		  ascii_getwidth(const struct termp *, uint32_t, uint32_t);
 static	void		  ascii_advance(struct termp *, size_t);
 static	void		  ascii_begin(struct termp *);
 static	void		  ascii_end(struct termp *);
-static	void		  ascii_endline(struct termp *);
+static	void		  ascii_endline(struct termp *, int);
 static	void		  ascii_letter(struct termp *, uint32_t);
 static	void		  ascii_setwidth(struct termp *, int, size_t);
 
 #if HAVE_WCHAR
-static	void		  locale_advance(struct termp *, size_t);
-static	void		  locale_endline(struct termp *);
-static	void		  locale_letter(struct termp *, uint32_t);
 static	size_t		  locale_getwidth(const struct termp *, uint32_t, uint32_t);
 #endif
 
@@ -75,32 +72,43 @@ struct	termp_ascii {
 #define TERMESC_ANSI_OSC8   (1u << 2)	/* if ANSI, allow OSC8 link */
 };
 
+/*
+ * Output a string to the terminal, either after testing for wide
+ * character support (if compiled in) or directly.
+ */
 static void
-put_string(const char *str, int widechar)
+put_string(const char *str)
 {
-	if (widechar)
+#if HAVE_WCHAR
+	if (fwide(stdout, 0) > 0)
 		wprintf(L"%s", str);
 	else
-		printf("%s", str);
+#endif /* HAVE_WCHAR */
+		puts(str);
 }
 
+/*
+ * Output a character code to the terminal, either after testing for
+ * wide character support (if compiled in) or directly.
+ */
 static void
-put_char(int ch, int widechar)
+put_char(uint32_t ch)
 {
-	if (widechar)
-		wprintf(L"%lc", ch);
+#if HAVE_WCHAR
+	if (fwide(stdout, 0) > 0)
+		wprintf(L"%lc", (wchar_t)ch);
 	else
-		putchar(ch);
+#endif /* HAVE_WCHAR */
+		putchar((int)ch);
 }
 
 /*
  * If the control bit has not been set, run after outputting a
  * non-control character "arg".  Used for seeing whether to decorate the
- * character by emboldening it in non-ANSI mode.  If "wc" is set, use
- * the wide-character stream.
+ * character by emboldening it in non-ANSI mode.
  */
 static void
-control_post(struct termp *p, uint32_t arg, int wc)
+control_post(struct termp *p, uint32_t arg)
 {
 	assert(!TERMBIT_ACTIVE(arg));
 
@@ -114,19 +122,18 @@ control_post(struct termp *p, uint32_t arg, int wc)
 	if (TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_BOLD) ||
 	    TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_BI) ||
 	    TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_CB)) {
-		put_char('\b', wc);
-		put_char(arg, wc);
+		put_char('\b');
+		put_char(arg);
 	}
 }
 
 /*
  * If the control bit has not been set, run before outputting a
  * non-control character "arg".  Used for seeing whether to decorate the
- * character by underlining it in non-ANSI mode.  If "wc" is set, use
- * the wide-character stream.
+ * character by underlining it in non-ANSI mode.
  */
 static void
-control_pre(struct termp *p, uint32_t arg, int wc)
+control_pre(struct termp *p, uint32_t arg)
 {
 	assert(!TERMBIT_ACTIVE(arg));
 
@@ -141,8 +148,8 @@ control_pre(struct termp *p, uint32_t arg, int wc)
 	    TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_BI) ||
 	    TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_CI) ||
 	    TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_ITALIC)) {
-		put_char('_', wc);
-		put_char('\b', wc);
+		put_char('_');
+		put_char('\b');
 	}
 }
 
@@ -151,7 +158,7 @@ control_pre(struct termp *p, uint32_t arg, int wc)
  * in ANSI mode, conditionally output proper ANSI sequences.
  */
 static void
-control_init(struct termp *p, uint32_t arg, int wc)
+control_init(struct termp *p, uint32_t arg)
 {
 	char	 		 buf[32];
 	const struct termp_clr	*clr;
@@ -166,12 +173,12 @@ control_init(struct termp *p, uint32_t arg, int wc)
 		 */
 		if (TERMBIT_ISSET(arg, TERMBITS_URL)) {
 			if (p->ascii->ansi_opts & TERMESC_ANSI_OSC8)
-				put_char((uint32_t)(arg & 0xffff), wc);
+				put_char((uint32_t)(arg & 0xffff));
 			return;
 		}
 		if (TERMBIT_ISSET(arg, TERMBITS_URL_END)) {
 			if (p->ascii->ansi_opts & TERMESC_ANSI_OSC8)
-				put_string("\e\\", wc);
+				put_string("\e\\");
 			return;
 		}
 
@@ -179,37 +186,37 @@ control_init(struct termp *p, uint32_t arg, int wc)
 
 		if (!TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_ITALIC) &&
 		    TERMBIT_ISSET(arg, TERMBITS_ITALIC))
-			put_string("\e[3m", wc);
+			put_string("\e[3m");
 		if (TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_ITALIC) &&
 		    !TERMBIT_ISSET(arg, TERMBITS_ITALIC))
-			put_string("\e[23m", wc);
+			put_string("\e[23m");
 
 		/* Bold-italics. */
 
 		if (!TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_BI) &&
 		    TERMBIT_ISSET(arg, TERMBITS_BI))
-			put_string("\e[1;3m", wc);
+			put_string("\e[1;3m");
 		if (TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_BI) &&
 		    !TERMBIT_ISSET(arg, TERMBITS_BI))
-			put_string("\e[22;23m", wc);
+			put_string("\e[22;23m");
 
 		/* Bold. */
 
 		if (!TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_BOLD) &&
 		    TERMBIT_ISSET(arg, TERMBITS_BOLD))
-			put_string("\e[1m", wc);
+			put_string("\e[1m");
 		if (TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_BOLD) &&
 		    !TERMBIT_ISSET(arg, TERMBITS_BOLD))
-			put_string("\e[22m", wc);
+			put_string("\e[22m");
 
 		/* Underline. */
 
 		if (!TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_UNDER) &&
 		    TERMBIT_ISSET(arg, TERMBITS_UNDER))
-			put_string("\e[4m", wc);
+			put_string("\e[4m");
 		if (TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_UNDER) &&
 		    !TERMBIT_ISSET(arg, TERMBITS_UNDER))
-			put_string("\e[24m", wc);
+			put_string("\e[24m");
 
 		/* Colour. */
 
@@ -231,12 +238,12 @@ control_init(struct termp *p, uint32_t arg, int wc)
 					    clr->clr.ansi256);
 				snprintf(buf, sizeof(buf), "\e[%"
 				    PRIu8 "m", clr->clr.ansi);
-				put_string(buf, wc);
+				put_string(buf);
 			}
 			if (TERMBIT_ISSET
 			    (p->ascii->lcntrl, TERMBITS_COLOUR) &&
 			    !TERMBIT_ISSET(arg, TERMBITS_COLOUR)) {
-				put_string("\e[39m", wc);
+				put_string("\e[39m");
 			}
 		}
 
@@ -246,11 +253,11 @@ control_init(struct termp *p, uint32_t arg, int wc)
 			if (!TERMBIT_ISSET
 			    (p->ascii->lcntrl, TERMBITS_URL_START) &&
 			    TERMBIT_ISSET(arg, TERMBITS_URL_START))
-				put_string("\e]8;;", wc);
+				put_string("\e]8;;");
 			if (TERMBIT_ISSET
 			    (p->ascii->lcntrl, TERMBITS_URL_START) &&
 			    !TERMBIT_ISSET(arg, TERMBITS_URL_START))
-				put_string("\e]8;;\e\\", wc);
+				put_string("\e]8;;\e\\");
 		}
 	} else {
 		/*
@@ -322,11 +329,10 @@ ascii_init(enum termenc enc, const struct manoutput *outopts)
 
 		if (v != NULL && MB_CUR_MAX > 1) {
 			p->enc = TERMENC_UTF8;
-			p->advance = locale_advance;
-			p->endline = locale_endline;
-			p->letter = locale_letter;
 			p->getwidth = locale_getwidth;
 		}
+
+		fwide(stdout, 1);
 	}
 #endif
 	p->defrmargin = term_len(p, outopts->width ? outopts->width : 78);
@@ -408,12 +414,12 @@ terminal_sepline(void *arg)
 	size_t		 sz;	/* Width of a dash in basic units. */
 
 	p = (struct termp *)arg;
-	(*p->endline)(p);
+	(*p->endline)(p, 0);
 	sz = (*p->getwidth)(p, '-', 0);
 	for (i = 0; i < p->defrmargin; i += sz)
 		(*p->letter)(p, '-');
-	(*p->endline)(p);
-	(*p->endline)(p);
+	(*p->endline)(p, 0);
+	(*p->endline)(p, 0);
 }
 
 static size_t
@@ -432,6 +438,23 @@ ascii_getwidth(const struct termp *p, uint32_t c, uint32_t cntrl)
 	}
 }
 
+#if HAVE_WCHAR
+static size_t
+locale_getwidth(const struct termp *p, uint32_t c, uint32_t cntrl)
+{
+	int		rc;
+
+	if (TERMBIT_ACTIVE(c))
+		return 0;
+	if (c == ASCII_NBRSP)
+		c = ' ';
+	rc = wcwidth(c);
+	if (rc < 0)
+		rc = 0;
+	return rc * 24;
+}
+#endif /* HAVE_WCHAR */
+
 void
 ascii_free(void *arg)
 {
@@ -445,12 +468,12 @@ static void
 ascii_letter(struct termp *p, uint32_t arg)
 {
 	if (TERMBIT_ACTIVE(arg)) {
-		control_init(p, arg, 0);
+		control_init(p, arg);
 		return;
 	}
-	control_pre(p, arg, 0);
-	putchar((int)arg);
-	control_post(p, arg, 0);
+	control_pre(p, arg);
+	put_char(arg);
+	control_post(p, arg);
 }
 
 static void
@@ -465,8 +488,14 @@ ascii_end(struct termp *p)
 	(*p->footf)(p, p->argf);
 }
 
+/*
+ * End the current line: either reset to the beginning of the columns
+ * (or to the temporary indent) then output a newline.
+ * This ignores "nline", as inter-paragraph spacing is the same as
+ * intra-paragraph for the terminal.
+ */
 static void
-ascii_endline(struct termp *p)
+ascii_endline(struct termp *p, int nline)
 {
 	p->line++;
 	if ((int)p->tcol->offset > p->ti)
@@ -476,7 +505,7 @@ ascii_endline(struct termp *p)
 	p->ti = 0;
 	p->minbl = 0;
 	p->viscol = 0;
-	putchar('\n');
+	put_char('\n');
 }
 
 static void
@@ -498,7 +527,7 @@ ascii_advance(struct termp *p, size_t len)
 
 	dst = p->viscol + len;
 	while (p->viscol + sz / 2 < dst) {
-		putchar(' ');
+		put_char(' ');
 		p->viscol += sz;
 	}
 }
@@ -616,72 +645,3 @@ ascii_uc2str(int uc)
 		return tab[uc];
 	return mchars_uc2str(uc);
 }
-
-#if HAVE_WCHAR
-static size_t
-locale_getwidth(const struct termp *p, uint32_t c,
-    uint32_t cntrl __attribute__((unused)))
-{
-	int		rc;
-
-	if (TERMBIT_ACTIVE(c))
-		return 0;
-
-	if (c == ASCII_NBRSP)
-		c = ' ';
-	rc = wcwidth(c);
-	if (rc < 0)
-		rc = 0;
-	return rc * 24;
-}
-
-static void
-locale_advance(struct termp *p, size_t len)
-{
-	size_t		 dst;	/* Destination column in basic units. */
-	size_t		 sz;	/* Width of a space in basic units. */
-
-	sz = (*p->getwidth)(p, ' ', 0);
-
-	/*
-	 * XXX We used to have "assert(len < UINT16_MAX)" here.
-	 * that is not quite right because the input document
-	 * can trigger that by merely providing large input.
-	 * For now, simply truncate.
-	 */
-	if (len > 256 * sz)
-		len = 256 * sz;
-
-	dst = p->viscol + len;
-	while (p->viscol + sz / 2 < dst) {
-		putwchar(L' ');
-		p->viscol += sz;
-	}
-}
-
-static void
-locale_endline(struct termp *p)
-{
-	p->line++;
-	if ((int)p->tcol->offset > p->ti)
-		p->tcol->offset -= p->ti;
-	else 
-		p->tcol->offset = 0;
-	p->ti = 0;
-	p->minbl = 0;
-	p->viscol = 0;
-	putwchar(L'\n');
-}
-
-static void
-locale_letter(struct termp *p, uint32_t arg)
-{
-	if (TERMBIT_ACTIVE(arg)) {
-		control_init(p, arg, 1);
-		return;
-	}
-	control_pre(p, arg, 1);
-	putwchar((wchar_t)arg);
-	control_post(p, arg, 1);
-}
-#endif

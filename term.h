@@ -210,7 +210,7 @@ struct	termp {
 	void		(*letter)(struct termp *, uint32_t);
 	void		(*begin)(struct termp *);
 	void		(*end)(struct termp *);
-	void		(*endline)(struct termp *);
+	void		(*endline)(struct termp *, int);
 	void		(*advance)(struct termp *, size_t);
 	void		(*setwidth)(struct termp *, int, size_t);
 	size_t		(*getwidth)(const struct termp *, uint32_t, uint32_t);

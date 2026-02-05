@@ -624,7 +624,7 @@ endline(struct termp *p, uint32_t cntrl)
 		if (TERMBIT_ACTIVE(cntrl))
 			(*p->letter)(p, cntrl);
 	}
-	(*p->endline)(p);
+	(*p->endline)(p, 1);
 }
 
 /*
@@ -655,7 +655,7 @@ term_vspace(struct termp *p)
 	if (0 < p->skipvsp)
 		p->skipvsp--;
 	else
-		(*p->endline)(p);
+		(*p->endline)(p, 0);
 }
 
 /* Swap current and previous font; for \fP and .ft P */

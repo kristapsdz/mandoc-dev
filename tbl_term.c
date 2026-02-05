@@ -583,7 +583,7 @@ term_tbl(struct termp *tp, const struct tbl_span *sp)
 			}
 			tbl_direct_border(tp, fc, enw);
 		}
-		(*tp->endline)(tp);
+		(*tp->endline)(tp, 1);
 	} while (more);
 
 	/*
@@ -758,7 +758,7 @@ tbl_hrule(struct termp *tp, const struct tbl_span *spp,
 		    (spp == NULL || spn == NULL ||
 		     spn->layout->last->pos != TBL_CELL_DOWN ?
 		     BLEFT * hw : 0), enw);
-		(*tp->endline)(tp);
+		(*tp->endline)(tp, 1);
 	}
 }
 
