@@ -998,7 +998,7 @@ termp_nm_pre(DECL_ARGS)
 			p->tcol->offset += term_len(p, 6);
 		else
 			p->tcol->offset += term_len(p, 1) +
-			    term_strlen(p, cp, TERMFONT_NONE);
+			    term_strlen(p, cp, TERMFONT_BOLD);
 		return 1;
 	}
 
