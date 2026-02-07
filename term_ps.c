@@ -76,6 +76,7 @@ struct	termp_ps {
 	size_t		  scale;	/* font scaling factor */
 	size_t		  pages;	/* number of pages shown */
 	size_t		  lineheight;	/* line height (AFM units) */
+	size_t		  parheight;	/* paragraph height (AFM units) */
 	size_t		  top;		/* body top (AFM units) */
 	size_t		  bottom;	/* body bottom (AFM units) */
 	const char	 *medianame;	/* for DocumentMedia and PageSize */
@@ -83,8 +84,8 @@ struct	termp_ps {
 	size_t		  width;	/* page width (AFM units) */
 	size_t		  lastwidth;	/* page width before last ll */
 	size_t		  left;		/* body left (AFM units) */
-	size_t		  header;	/* header pos (AFM units) */
-	size_t		  footer;	/* footer pos (AFM units) */
+	size_t		  header;	/* head v-pos (AFM units) */
+	size_t		  footer;	/* foot v-pos (AFM units) */
 	size_t		  pdfbytes;	/* current output byte */
 	size_t		  pdflastpg;	/* byte of last page mark */
 	size_t		  pdfbody;	/* start of body object */
@@ -616,21 +617,40 @@ pspdf_alloc(const struct manoutput *outopts, enum termtype type)
 	marginx = (size_t)((double)pagex / 9.0);
 	marginy = (size_t)((double)pagey / 9.0);
 
-	/* Line-height is 1.3em. */
+	/*
+	 * Line-height is 1.25em.  Paragraph height (set later) adjusts
+	 * that by 3/5.  This can be fiddled with for optimum look, but
+	 * the default font is already rather tall, so adding more space
+	 * here really stretches out the page length.
+	 */
 
-	lineheight = PNT2AFM(p, ((double)p->ps->scale * 1.3));
+	lineheight = PNT2AFM(p, ((double)p->ps->scale * 1.25));
 
 	p->ps->width = p->ps->lastwidth = (size_t)pagex;
 	p->ps->height = (size_t)pagey;
 	p->ps->header = pagey - (marginy / 2) - (lineheight / 2);
 	p->ps->top = pagey - marginy;
-	p->ps->footer = (marginy / 2) - (lineheight / 2);
+	p->ps->footer = (marginy / 2) + lineheight;
 	p->ps->bottom = marginy;
 	p->ps->left = marginx;
 	p->ps->lineheight = lineheight;
+	p->ps->parheight = (lineheight * 3) / 5;
 
-	p->defindent = 5;
-	p->maxrmargin = p->defrmargin = pagex - (marginx * 2);
+	/*
+	 * Set an indentation of 8 space-widths, which is enough to
+	 * offset text, but not enough to overly-narrow the text.
+	 */
+
+	p->defindent = 8;
+
+	/*
+	 * Instead having the margins be absolutely symmetrical,
+	 * slightly pull in from the right margin.  Since most mdoc(7)
+	 * and man(7) manuals are indented, this gives a bit more
+	 * impression of symmetry.
+	 */
+
+	p->maxrmargin = p->defrmargin = pagex - (marginx * 2.2);
 	return p;
 }
 
@@ -891,9 +911,9 @@ ps_begin(struct termp *p)
 
 	p->ps->flags &= ~PS_MARGINS;
 
-	assert(0 == p->ps->flags);
+	assert(p->ps->flags == 0);
 	assert(p->ps->psmarg);
-	assert('\0' != p->ps->psmarg[0]);
+	assert(p->ps->psmarg[0] != '\0');
 
 	/*
 	 * Print header and initialise page state.  Following this,
@@ -1229,44 +1249,36 @@ ps_endline(struct termp *p, int nline)
 {
 	size_t	 lineheight;
 
-	/* Close out any scopes we have open: we're at eoln. */
+	/* Close out any open scopes: at eoln. */
 
 	ps_pclose(p);
 	p->viscol = 0;
 	p->minbl = 0;
 
 	/*
-	 * If we're in the margin, don't try to recalculate our current
-	 * row.  XXX: if the column tries to be fancy with multiple
-	 * lines, we'll do nasty stuff.
+	 * If in the margin, don't try to recalculate the current row.  XXX: if
+	 * the column tries to be fancy with multiple lines, this will be ugly.
 	 */
 
-	if (PS_MARGINS & p->ps->flags)
+	if (p->ps->flags & PS_MARGINS)
 		return;
 
 	/* Left-justify. */
 
 	p->ps->pscol = p->ps->left;
 
-	/* If we haven't printed anything, return. */
+	/* If not printing anything, return. */
 
-	if (PS_NEWPAGE & p->ps->flags)
+	if (p->ps->flags & PS_NEWPAGE)
 		return;
 
 	/*
-	 * Set our lineheight.  For simply terminating a line (i.e.,
-	 * "nline" is set), just use the lineheight, which is usually
-	 * set at around 1.3em or 1.4em.  However, if adding space
-	 * between paragraphs, use slightly less space.
+	 * Adjust down a line.  If at the page bottom, spit out a showpage and
+	 * restart the row.  Set the line height depending on whether we're
+	 * between lines or paragraphs.
 	 */
 
-	lineheight = nline ? p->ps->lineheight : (p->ps->lineheight * 3 / 5);
-
-	/*
-	 * Put us down a line.  If we're at the page bottom, spit out a
-	 * showpage and restart our row.
-	 */
-
+	lineheight = nline ? p->ps->lineheight : p->ps->parheight;
 	if (p->ps->psrow >= lineheight + p->ps->bottom) {
 		p->ps->psrow -= lineheight;
 		return;
@@ -1278,6 +1290,7 @@ ps_endline(struct termp *p, int nline)
 		p->tcol->offset -= p->ti;
 	else 
 		p->tcol->offset = 0;
+
 	p->ti = 0;
 }
 
