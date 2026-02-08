@@ -76,7 +76,7 @@ struct	roffkv {
  */
 struct	roffreg {
 	struct roffstr	 key;
-	int		 val;
+	long		 val;
 	int		 step;
 	struct roffreg	*next;
 };
