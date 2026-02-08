@@ -21,7 +21,9 @@
 
 #include <assert.h>
 #include <ctype.h>
+#include <stddef.h>
 #include <stdio.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -136,6 +138,7 @@ static  const int borders_ascii[81] = {
 };
 
 /* Either of the above according to the selected output encoding. */
+/* FIXME: NO. */
 static	const int *borders_locale;
 
 
@@ -194,6 +197,15 @@ term_tbl(struct termp *tp, const struct tbl_span *sp)
 		tp->tbl.slen = term_tbl_strlen;
 		tp->tbl.arg = tp;
 
+		/*
+		 * At the outset, table columns in "struct termp" are
+		 * allocated to have at least one column, so this is
+		 * guaranteed to be initialised.  Start by initialising
+		 * the table frame, considering the entire table to be a
+		 * single column.
+		 */
+
+		assert(tp->tcol != NULL);
 		tblcalc(&tp->tbl, sp, tp->tcol->offset, tp->tcol->rmargin);
 
 		/* Center the table as a whole. */
@@ -250,41 +262,83 @@ term_tbl(struct termp *tp, const struct tbl_span *sp)
 			tbl_hrule(tp, NULL, sp, sp, TBL_OPT_DBOX);
 		if (sp->opts->opts & (TBL_OPT_DBOX | TBL_OPT_BOX))
 			tbl_hrule(tp, NULL, sp, sp, TBL_OPT_BOX);
+
 	}
 
-	/* Set up the columns. */
+	/*
+	 * Set up the columns.  This will write the actual data into the
+	 * columns.  It does not do any borders between columns, but
+	 * needs to be aware of that for computing where the data lies
+	 * in the columns.
+	 */
 
 	tp->flags |= TERMP_MULTICOL;
 	tp->tcol->offset = offset;
 	horiz = 0;
+
 	switch (sp->pos) {
 	case TBL_SPAN_HORIZ:
 	case TBL_SPAN_DHORIZ:
+		/*
+		 * Horizontal lines or double-lines span the entire
+		 * table, so set up a single column here.
+		 */
+
 		horiz = 1;
 		term_setcol(tp, 1);
 		break;
 	case TBL_SPAN_DATA:
+		/*
+		 * Data lines contain all columns in the table (which
+		 * may be less than the total number of columns in the
+		 * case of spans).  Also include a meta-column for the
+		 * left and right frames, even if they aren't used.
+		 */
+
 		term_setcol(tp, sp->opts->cols + 2);
 		coloff = tp->tcol->offset;
 
-		/* Set up a column for a left vertical frame. */
+		/*
+		 * Set up a column for a left vertical frame.  If this
+		 * is a box or double-box, use the width of the "+-" at
+		 * the box-start of the table.  If this is -Tutf8 or
+		 * -Tascii, this is all the same size.  However, if this
+		 * is -Tps or -Tpdf, the "+-" is wider than the double
+		 * space width used by default for tables with a left
+		 * margin line.
+		 */
 
-		if (sp->opts->opts & (TBL_OPT_BOX | TBL_OPT_DBOX) ||
-		    sp->opts->lvert)
+		if (sp->opts->opts & (TBL_OPT_BOX | TBL_OPT_DBOX))
+			coloff += term_strlen(tp, "+", TERMFONT_NONE) +
+				term_strlen(tp, "-", TERMFONT_NONE);
+		else if (sp->opts->lvert)
 			coloff += enw * 2;
+
 		tp->tcol->rmargin = coloff;
 
-		/* Set up the data columns. */
+		/* Set up offset and right-margin of data columns. */
 
 		dp = sp->first;
 		hspans = 0;
 		for (ic = 0; ic < sp->opts->cols; ic++) {
+			/*
+			 * If not spanning, set the start of the printed
+			 * content as the last column offset.
+			 */
+
 			if (hspans == 0) {
 				tp->tcol++;
 				tp->tcol->offset = coloff;
 			}
+
+			/*
+			 * Increment by the width of the content and set
+			 * where the right margin falls to that.
+			 */
+
 			coloff += tp->tbl.cols[ic].width;
 			tp->tcol->rmargin = coloff;
+
 			if (ic + 1 < sp->opts->cols)
 				coloff += term_len(tp,
 				    tp->tbl.cols[ic].spacing);
@@ -302,12 +356,18 @@ term_tbl(struct termp *tp, const struct tbl_span *sp)
 		/* Set up a column for a right vertical frame. */
 
 		tp->tcol++;
-		tp->tcol->offset = coloff + enw;
+
+		if (sp->opts->opts & (TBL_OPT_BOX | TBL_OPT_DBOX)) 
+			tp->tcol->offset = coloff +
+				term_strlen(tp, "+", TERMFONT_NONE);
+		else
+			tp->tcol->offset = coloff + enw;
+
 		tp->tcol->rmargin = tp->maxrmargin;
 
 		/* Spans may have reduced the number of columns. */
 
-		tp->lasttcol = tp->tcol - tp->tcols;
+		tp->lasttcol = (ptrdiff_t)(tp->tcol - tp->tcols);
 
 		/* Fill the buffers for all data columns. */
 
@@ -650,6 +710,7 @@ tbl_hrule(struct termp *tp, const struct tbl_span *spp,
 	enw = term_len(tp, 1);
 	if (tp->viscol == 0)
 		(*tp->advance)(tp, tp->tcols->offset);
+
 	if (flags != 0) {
 		tbl_direct_border(tp,
 		    (spp == NULL ? 0 : BUP * bw) +
@@ -855,7 +916,7 @@ tbl_fill_char(struct termp *tp, char c, size_t *coloff, size_t len)
 static void
 tbl_fill_border(struct termp *tp, int c, size_t *coloff, size_t len)
 {
-	char	 buf[12];
+	char	 buf[16];
 
 	if ((c = borders_locale[c]) > 127) {
 		(void)snprintf(buf, sizeof(buf), "\\[u%04x]", c);
@@ -887,7 +948,7 @@ tbl_direct_border(struct termp *tp, int c, size_t len)
 
 static void
 tbl_literal(struct termp *tp, const struct tbl_dat *dp,
-		const struct roffcol *col, size_t *coloff)
+    const struct roffcol *col, size_t *coloff)
 {
 	size_t	 width;	 /* Of the cell including following spans [BU]. */
 	int	 ic;	 /* Column number of the cell. */
@@ -907,8 +968,7 @@ tbl_literal(struct termp *tp, const struct tbl_dat *dp,
 
 static void
 tbl_number(struct termp *tp, const struct tbl_opts *opts,
-		const struct tbl_dat *dp,
-		const struct roffcol *col, size_t *coloff)
+    const struct tbl_dat *dp, const struct roffcol *col, size_t *coloff)
 {
 	const char	*cp, *lastdigit, *lastpoint;
 
@@ -980,25 +1040,30 @@ tbl_word(struct termp *tp, const struct tbl_dat *dp)
 
 	prev_font = tp->fonti;
 	switch (dp->layout->font) {
-		case ESCAPE_FONTBI:
-			term_fontpush(tp, TERMFONT_BI);
-			break;
-		case ESCAPE_FONTBOLD:
-		case ESCAPE_FONTCB:
-			term_fontpush(tp, TERMFONT_BOLD);
-			break;
-		case ESCAPE_FONTITALIC:
-		case ESCAPE_FONTCI:
-			term_fontpush(tp, TERMFONT_UNDER);
-			break;
-		case ESCAPE_FONTROMAN:
-		case ESCAPE_FONTCR:
-			break;
-		default:
-			abort();
+	case ESCAPE_FONTBI:
+		term_fontpush(tp, TERMFONT_BI);
+		break;
+	case ESCAPE_FONTBOLD:
+		term_fontpush(tp, TERMFONT_BOLD);
+		break;
+	case ESCAPE_FONTCB:
+		term_fontpush(tp, TERMFONT_CB);
+		break;
+	case ESCAPE_FONTITALIC:
+		term_fontpush(tp, TERMFONT_ITALIC);
+		break;
+	case ESCAPE_FONTCI:
+		term_fontpush(tp, TERMFONT_CI);
+		break;
+	case ESCAPE_FONTROMAN:
+		break;
+	case ESCAPE_FONTCR:
+		term_fontpush(tp, TERMFONT_CR);
+		break;
+	default:
+		abort();
 	}
 
 	term_word(tp, dp->string);
-
 	term_fontpopq(tp, prev_font);
 }
