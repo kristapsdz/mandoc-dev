@@ -1503,8 +1503,7 @@ static int
 mdoc__x_pre(MDOC_ARGS)
 {
 	struct roff_node	*nn;
-	const unsigned char	*cp;
-	const char		*cattr, *arg;
+	const char		*cattr, *arg, *cp;
 	char			*url;
 	enum htmltag		 t;
 
@@ -1551,7 +1550,7 @@ mdoc__x_pre(MDOC_ARGS)
 	case MDOC__R:
 		if (strncmp(arg, "RFC ", 4) == 0) {
 			cp = arg += 4;
-			while (isdigit(*cp))
+			while (isdigit((unsigned char)*cp))
 				cp++;
 			if (*cp == '\0') {
 				mandoc_asprintf(&url, "https://www.rfc-"

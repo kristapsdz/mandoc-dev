@@ -23,6 +23,7 @@
 #include <assert.h>
 #include <ctype.h>
 #include <stdio.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -1656,15 +1657,14 @@ md_pre_Xr(struct md *md, struct roff_node *n)
 static int
 md_pre__R(struct md *md, struct roff_node *n)
 {
-	const unsigned char	*cp;
-	const char		*arg;
+	const char		*arg, *cp;
 
 	arg = n->child->string;
 
 	if (strncmp(arg, "RFC ", 4) != 0)
 		return 1;
 	cp = arg += 4;
-	while (isdigit(*cp))
+	while (isdigit((unsigned char)*cp))
 		cp++;
 	if (*cp != '\0')
 		return 1;
