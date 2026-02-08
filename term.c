@@ -69,8 +69,8 @@ term_free(struct termp *p)
 }
 
 void
-term_begin(struct termp *p, term_margin head,
-		term_margin foot, const struct roff_meta *arg)
+term_begin(struct termp *p, term_margin head, term_margin foot,
+    const struct roff_meta *arg)
 {
 
 	p->headf = head;
@@ -602,7 +602,7 @@ endline(struct termp *p, uint32_t cntrl)
 		p->mc = NULL;
 		p->flags &= ~TERMP_ENDMC;
 	}
-	if (p->mc != NULL) {
+	if (p->mc != NULL && p->viscol > 0) {
 		/*
 		 * This requires special handling.  The terminal driver may
 		 * already have a control code set internally.  It must
@@ -615,9 +615,17 @@ endline(struct termp *p, uint32_t cntrl)
 		 */
 		if (TERMBIT_ACTIVE(cntrl))
 			(*p->letter)(p, TERMBIT_SET_SINGLE(TERMBITS_SET));
-		if (p->viscol > 0 && p->viscol <= p->maxrmargin)
-			(*p->advance)(p,
-			    p->maxrmargin - p->viscol + term_len(p, 1));
+
+		/*
+		 * If the printed text goes off the margin, print the
+		 * "mc" value as close to it as possible.
+		 */
+
+		if (p->viscol <= p->maxrmargin) {
+			(*p->advance)(p, p->maxrmargin - p->viscol);
+			(*p->advance)(p, term_len(p, 1));
+		}
+
 		p->flags |= TERMP_NOBUF | TERMP_NOSPACE;
 		term_word(p, p->mc);
 		p->flags &= ~(TERMP_NOBUF | TERMP_NEWMC);
