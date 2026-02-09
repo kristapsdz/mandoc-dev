@@ -585,7 +585,7 @@ a2width(const struct termp *p, const char *v)
 	end = a2roffsu(v, &su, SCALE_MAX);
 
 	return (end == NULL || *end != '\0') ?
-		term_strlen(p, v, TERMFONT_NONE) : term_hspan(p, &su);
+		(int)term_strlen(p, v, TERMFONT_NONE) : term_hspan(p, &su);
 }
 
 /*
