@@ -47,12 +47,13 @@ enum  manconftok {
 	MANCONF_TOKEN_width,
 	MANCONF_TOKEN_outfilename,
 	MANCONF_TOKEN_tagfilename,
-	MANCONF_TOKEN_colours,
 	MANCONF_TOKEN_colourmode,
 	MANCONF_TOKEN_encoding,
 	/* Token taking an optional argument. */
 #define MANCONF_TOKEN_ARGS_OPT MANCONF_TOKEN_tag
 	MANCONF_TOKEN_tag,
+	MANCONF_TOKEN_colours,
+#define MANCONF_TOKEN_ARGS_FLAG MANCONF_TOKEN_colours
 	/* Tokens not taking arguments. */
 	MANCONF_TOKEN_fragment,
 	MANCONF_TOKEN_noval,
@@ -336,7 +337,7 @@ manconf_output(struct manoutput *conf, const char *cp, int fromfile)
 		    tokmap[i].name);
 		return -1;
 	}
-	if (tokmap[i].tok > MANCONF_TOKEN_ARGS_OPT &&
+	if (tokmap[i].tok > MANCONF_TOKEN_ARGS_FLAG &&
 	    tokmap[i].tok < MANCONF_TOKEN__MAX && *cp != '\0') {
 		mandoc_msg(MANDOCERR_BADVAL, 0, 0, "-O %s=%s",
 		    tokmap[i].name, cp);
@@ -431,10 +432,6 @@ manconf_output(struct manoutput *conf, const char *cp, int fromfile)
 		}
 		conf->encoding = mandoc_strdup(cp);
 		return 0;
-	/*
-	 * If the index of the following token changes,
-	 * do not forget to adjust the range check above the switch.
-	 */
 	case MANCONF_TOKEN_tag:
 		if (conf->tag != NULL) {
 			oldval = mandoc_strdup(conf->tag);

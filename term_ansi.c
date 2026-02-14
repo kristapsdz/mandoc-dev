@@ -209,16 +209,15 @@ ansi256toansi(struct termp_clr *clr)
  * Multiple entries may be separated by a colon.
  */
 int
-term_ansi_init_colour(struct termp *p, const char *cp, const char *modestr)
+term_ansi_init_colour(struct termp *p, const char *ncp, const char *modestr)
 {
-	const char	*start;
+	const char	*start, *er, *cp;
 	size_t		 i, j, sz;
 	struct termp_clr clr;
 	char		 r[8], g[8], b[8], ansi256[8];
-	const char	*er;
 	enum termcmode	 mode = TERMCMODE_ANSI;
 
-	if (cp == NULL)
+	if (ncp == NULL)
 		return 0;
 
 	if (modestr != NULL && strcmp(modestr, "ansi256") == 0)
@@ -226,7 +225,8 @@ term_ansi_init_colour(struct termp *p, const char *cp, const char *modestr)
 	else if (modestr != NULL && strcmp(modestr, "rgb") == 0)
 		mode = TERMCMODE_RGB;
 
-	if (strcmp(cp, "auto") == 0) {
+	cp = ncp;
+	if (*cp == '\0' || strcmp(cp, "auto") == 0) {
 		cp = "head=rgb(185;185;185)"
 		    ":foot=rgb(125;125;125)"
 		    ":flag=rgb(255;85;255)"

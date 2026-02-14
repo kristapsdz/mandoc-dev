@@ -297,7 +297,7 @@ for the default of
 encoding, or
 .Ar ansi
 for ANSI encoding.
-.It Cm colours Ns = Ns Oo Ar type Ns Oo Ns \&. Ns Ar class Oc Ns = Ns Ar colour Oc Ns + | Ar auto
+.It Cm colours Ns = Ns Op Ns Oo Ar type Ns Oo Ns \&. Ns Ar class Oc Ns = Ns Ar colour Oc Ns + | Ar auto
 Enable ANSI colouring for the given
 .Ar type
 of content.
@@ -335,7 +335,7 @@ an ANSI256 code, or an RGB value specified as
 Multiple colour assignments may be separated by a colon.
 Simply specifying
 .Ar auto
-will use default colours.
+or not specifying a value will use default colours.
 This will automatically enable
 .Cm encoding Ns = Ns Ar ansi .
 .It Cm colourmode Ns = Ns Ar mode
