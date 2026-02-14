@@ -97,6 +97,7 @@ static	int	  termp_bold_pre(DECL_ARGS);
 static	int	  termp_cm_pre(DECL_ARGS);
 static	int	  termp_d1_pre(DECL_ARGS);
 static	int	  termp_eo_pre(DECL_ARGS);
+static	int	  termp_ev_pre(DECL_ARGS);
 static	int	  termp_ex_pre(DECL_ARGS);
 static	int	  termp_fa_pre(DECL_ARGS);
 static	int	  termp_fd_pre(DECL_ARGS);
@@ -145,7 +146,7 @@ static const struct mdoc_term_act mdoc_term_acts[MDOC_MAX - MDOC_Dd] = {
 	{ termp_cm_pre, NULL }, /* Cm */
 	{ termp_li_pre, NULL }, /* Dv */
 	{ NULL, NULL }, /* Er */
-	{ NULL, NULL }, /* Ev */
+	{ termp_ev_pre, NULL }, /* Ev */
 	{ termp_ex_pre, NULL }, /* Ex */
 	{ termp_fa_pre, NULL }, /* Fa */
 	{ termp_fd_pre, termp_fd_post }, /* Fd */
@@ -1142,6 +1143,14 @@ termp_rs_pre(DECL_ARGS)
 		term_vspace(p);
 	return 1;
 }
+
+static int
+termp_ev_pre(DECL_ARGS)
+{
+	term_fontpush(p, TERMFONT_CR);
+	return 1;
+}
+
 
 static int
 termp_ex_pre(DECL_ARGS)
