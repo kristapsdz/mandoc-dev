@@ -43,6 +43,11 @@
 #include "manconf.h"
 #include "main.h"
 
+/*
+ * Encoding for the terminal fonts: ANSI escapes (old school),
+ * \b-escapes (oldest school), or none at all.  The last is, as of this
+ * writing, only used by -Tmarkdown to internally format tables.
+ */
 enum	termesc {
 	TERMESC_NONE,
 	TERMESC_BS,
@@ -64,9 +69,26 @@ static	void		  ascii_setwidth(struct termp *, int, size_t);
 static	size_t		  locale_getwidth(const struct termp *, uint32_t, uint32_t);
 #endif
 
+/*
+ * Beyond flags, this maintains two control codes: the in-flight and
+ * pending.  These are required for ANSI, mostly, as it operates on
+ * sequences of characters instead of character-by-character.
+ *
+ * The in-flight control code has already been opened (ANSI escape
+ * output), while the pending control code has not.  When a control code
+ * is received, it's added as "pcntrl" (pending).  When the next
+ * non-space character is output, the current "lcntrl" (in-flight) is
+ * closed, and "pcntrl" opened and moved into "lcntrl".  When
+ * white-space is encountered, "lcntrl" is closed (if open) and moved
+ * back into to "pcntrl".
+ *
+ * This keep ANSI escapes tight around printable words.
+ */
 struct	termp_ascii {
-	uint32_t	 lcntrl;	/* last-seen control code */
+	uint32_t	 lcntrl;	/* in-flight control code */
+	uint32_t	 pcntrl;	/* pending control code */
 	enum termesc	 esc;		/* escape modes */
+	char		*url;		/* pending URL */
 	unsigned int	 ansi_opts;
 #define TERMESC_ANSI_COLOUR (1u << 1)	/* if ANSI, allow colour escapes */
 #define TERMESC_ANSI_OSC8   (1u << 2)	/* if ANSI, allow OSC8 link */
@@ -103,20 +125,16 @@ put_char(uint32_t ch)
 }
 
 /*
- * If the control bit has not been set, run after outputting a
- * non-control character "arg".  Used for seeing whether to decorate the
- * character by emboldening it in non-ANSI mode.
+ * Only used by \b-encoding: once a printable has been output, it may
+ * need be post-encoded.
  */
 static void
-control_post(struct termp *p, uint32_t arg)
+letter_post(struct termp *p, uint32_t arg)
 {
 	assert(!TERMBIT_ACTIVE(arg));
 
-	/* Don't decorate white-space. */
-
-	if (p->ascii->esc != TERMESC_BS)
-		return;
-	if (!(arg == ASCII_HYPH || arg > 127 || isgraph(arg)))
+	if (p->ascii->esc != TERMESC_BS ||
+	    !(arg == ASCII_HYPH || arg > 127 || isgraph(arg)))
 		return;
 
 	if (TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_BOLD) ||
@@ -128,150 +146,224 @@ control_post(struct termp *p, uint32_t arg)
 }
 
 /*
- * If the control bit has not been set, run before outputting a
- * non-control character "arg".  Used for seeing whether to decorate the
- * character by underlining it in non-ANSI mode.
+ * Transition mode: move from "oldc" (usually p->ascii->lcntrl) into
+ * "newc" (usually p->ascii->pcntrl).  This is only relevant to ANSI,
+ * although it should be called for all modes, since ANSI requires
+ * setting up and tearing down modes in-band.
  */
 static void
-control_pre(struct termp *p, uint32_t arg)
+control_mode(const struct termp *p, uint32_t newc, uint32_t oldc)
 {
-	assert(!TERMBIT_ACTIVE(arg));
+	char	 		 buf[32];
+	uint32_t		 mode = 0;
+	size_t			 sz, i;
+	const struct termp_clr	*clr;
 
-	/* Don't decorate white-space. */
-
-	if (p->ascii->esc != TERMESC_BS)
+	if (p->ascii->esc != TERMESC_ANSI)
 		return;
-	if (!(arg == ASCII_HYPH || arg > 127 || isgraph(arg)))
-		return;
 
-	if (TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_UNDER) ||
-	    TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_BI) ||
-	    TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_CI) ||
-	    TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_ITALIC)) {
-		put_char('_');
-		put_char('\b');
+	/*
+	 * Consolidate the ANSI font values as bits in a single
+	 * uint32_t.  This is because (1) there are less than 32 ANSI
+	 * codes and (2) the same code may be more than once, so this
+	 * gathers all the fonts a once.  Don't handle colours in
+	 * this--that's done after.
+	 */
+
+	 /* Begin with italics. */
+
+	if (!TERMBIT_ISSET(oldc, TERMBITS_ITALIC) &&
+	    TERMBIT_ISSET(newc, TERMBITS_ITALIC))
+		mode |= (1u << 2);
+	if (TERMBIT_ISSET(oldc, TERMBITS_ITALIC) &&
+	    !TERMBIT_ISSET(newc, TERMBITS_ITALIC))
+		mode |= (1u << 22);
+
+	/* Bold-italics. */
+
+	if (!TERMBIT_ISSET(oldc, TERMBITS_BI) &&
+	    TERMBIT_ISSET(newc, TERMBITS_BI))
+		mode |= (1u << 0) | (1u << 2);
+	if (TERMBIT_ISSET(oldc, TERMBITS_BI) &&
+	    !TERMBIT_ISSET(newc, TERMBITS_BI))
+		mode |= (1u << 21) | (1u << 22);
+
+	/* Bold. */
+
+	if (!TERMBIT_ISSET(oldc, TERMBITS_BOLD) &&
+	    TERMBIT_ISSET(newc, TERMBITS_BOLD))
+		mode |= (1u << 0);
+	if (TERMBIT_ISSET(oldc, TERMBITS_BOLD) &&
+	    !TERMBIT_ISSET(newc, TERMBITS_BOLD))
+		mode |= (1u << 21);
+
+	/* Underline. */
+
+	if (!TERMBIT_ISSET(oldc, TERMBITS_UNDER) &&
+	    TERMBIT_ISSET(newc, TERMBITS_UNDER))
+		mode |= (1u << 3);
+	if (TERMBIT_ISSET(oldc, TERMBITS_UNDER) &&
+	    !TERMBIT_ISSET(newc, TERMBITS_UNDER))
+		mode |= (1u << 23);
+
+	/* Serialise the ANSI escapes into an prefix. */
+
+	buf[0] = '\0';
+	for (i = 0; i < 32; i++)
+		if (mode & (1u << i)) {
+			sz = strlen(buf);
+			snprintf(buf + sz, sizeof(buf) - sz,
+				"%s%zu", sz > 0 ? ";" : "\e[", i + 1);
+		}
+
+	/* Colour (OPTIONAL). */
+
+	if (p->ascii->ansi_opts & TERMESC_ANSI_COLOUR) {
+		/*
+		 * Append any colour ANSI values as well.  No need for
+		 * bit fields here: these values will only be used once.
+		 */
+		if (!TERMBIT_ISSET
+		    (oldc, TERMBITS_COLOUR) &&
+		    TERMBIT_ISSET(newc, TERMBITS_COLOUR)) {
+			sz = strlen(buf);
+			clr = &p->colourlist[newc & 0xffff];
+			if (clr->mode == TERMCMODE_RGB)
+				snprintf(buf + sz, sizeof(buf) - sz,
+				    "%s38;2;%" PRIu8 ";%"
+				    PRIu8 ";%" PRIu8,
+				    sz > 0 ? ";" : "\e[",
+				    clr->clr.rgb[0],
+				    clr->clr.rgb[1],
+				    clr->clr.rgb[2]);
+			else if (clr->mode == TERMCMODE_ANSI256)
+				snprintf(buf + sz, sizeof(buf) - sz,
+				    "%s38;5;%" PRIu8,
+				    sz > 0 ? ";" : "\e[",
+				    clr->clr.ansi256);
+			else
+				snprintf(buf + sz, sizeof(buf) - sz,
+				    "%s%" PRIu8, 
+				    sz > 0 ? ";" : "\e[",
+				    clr->clr.ansi);
+		}
+		if (TERMBIT_ISSET
+		    (oldc, TERMBITS_COLOUR) &&
+		    !TERMBIT_ISSET(newc, TERMBITS_COLOUR)) {
+			sz = strlen(buf);
+			snprintf(buf + sz, sizeof(buf) - sz,
+			    "%s39", sz > 0 ? ";" : "\e[");
+		}
+	}
+
+	/* If an escape exists, write it with the trailing "m" token. */
+
+	if (buf[0] != '\0') {
+		strlcat(buf, "m", sizeof(buf));
+		put_string(buf);
+	}
+
+	/* OSC8 link (OPTIONAL).  Put in their own special sequence. */
+
+	if (p->ascii->ansi_opts & TERMESC_ANSI_OSC8) {
+		/*
+		 * FIXME: this buffers the URL code, but is it ever
+		 * possible that two URLs are output in sequence with
+		 * different URL values?
+		 */
+		if (!TERMBIT_ISSET
+		    (oldc, TERMBITS_URL_START) &&
+		    TERMBIT_ISSET(newc, TERMBITS_URL_START)) {
+			assert(p->ascii->url != NULL);
+			put_string("\e]8;;");
+			put_string(p->ascii->url);
+			put_string("\e\\");
+		}
+		if (TERMBIT_ISSET
+		    (oldc, TERMBITS_URL_START) &&
+		    !TERMBIT_ISSET(newc, TERMBITS_URL_START)) {
+			put_string("\e]8;;\e\\");
+			/*
+			 * May be NULL if temporarily swapped during
+			 * endline.
+			 */
+			free(p->ascii->url);
+			p->ascii->url = NULL;
+		}
 	}
 }
 
 /*
- * If the control bit has been set, set the current control code.  If
- * in ANSI mode, conditionally output proper ANSI sequences.
+ * If a control code is pending when getting ready to output a printable
+ * character, change mode and move it to in-flight.  For \b-encoding:
+ * when a printable will be output, it may need be pre-encoded.
  */
 static void
-control_init(struct termp *p, uint32_t arg)
+letter_pre(struct termp *p, uint32_t arg)
 {
-	char	 		 buf[32];
-	const struct termp_clr	*clr;
+	assert(!TERMBIT_ACTIVE(arg));
+
+	if (!(arg == ASCII_HYPH || arg > 127 || isgraph(arg)))
+		return;
+
+	/* If a control code is pending, switch into it. */
+
+	if (p->ascii->pcntrl) {
+		control_mode(p, p->ascii->pcntrl, p->ascii->lcntrl);
+		p->ascii->lcntrl = p->ascii->pcntrl;
+		p->ascii->pcntrl = 0;
+	}
+
+	if (p->ascii->esc == TERMESC_BS) {
+		if (TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_UNDER) ||
+		    TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_BI) ||
+		    TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_CI) ||
+		    TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_ITALIC)) {
+			put_char('_');
+			put_char('\b');
+		}
+	}
+}
+
+/*
+ * If the control bit has been set, perform bookkeeping or conditionally
+ * set the pending control code.
+ */
+static void
+letter_code(struct termp *p, uint32_t arg)
+{
+	size_t	 sz;
 
 	assert(TERMBIT_ACTIVE(arg));
 
-	if (p->ascii->esc == TERMESC_ANSI) {
-		/*
-		 * Act upon URL or URL-ending control codes, and don't
-		 * propogate them into the last-seen control code, as
-		 * they don't change any modes.
-		 */
-		if (TERMBIT_ISSET(arg, TERMBITS_URL)) {
-			if (p->ascii->ansi_opts & TERMESC_ANSI_OSC8)
-				put_char((uint32_t)(arg & 0xffff));
-			return;
-		}
-		if (TERMBIT_ISSET(arg, TERMBITS_URL_END)) {
-			if (p->ascii->ansi_opts & TERMESC_ANSI_OSC8)
-				put_string("\e\\");
-			return;
-		}
+	/*
+	 * If in a URL sequence, save into the current URL.  If in or
+	 * ending it, don't save the code as pending but just return:
+	 * this is only used for aggregation, and will have no other
+	 * control code bits set besides the URL ones.
+	 */
 
-		/* Italics. */
+	if (TERMBIT_ISSET(arg, TERMBITS_URL)) {
+		assert(p->ascii->url != NULL);
+		sz = strlen(p->ascii->url);
+		p->ascii->url = mandoc_realloc(p->ascii->url, sz + 2);
+		p->ascii->url[sz] = (char)(arg & 0xffff);
+		p->ascii->url[sz + 1] = '\0';
+		return;
+	}
+	if (TERMBIT_ISSET(arg, TERMBITS_URL_END))
+		return;
 
-		if (!TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_ITALIC) &&
-		    TERMBIT_ISSET(arg, TERMBITS_ITALIC))
-			put_string("\e[3m");
-		if (TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_ITALIC) &&
-		    !TERMBIT_ISSET(arg, TERMBITS_ITALIC))
-			put_string("\e[23m");
-
-		/* Bold-italics. */
-
-		if (!TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_BI) &&
-		    TERMBIT_ISSET(arg, TERMBITS_BI))
-			put_string("\e[1;3m");
-		if (TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_BI) &&
-		    !TERMBIT_ISSET(arg, TERMBITS_BI))
-			put_string("\e[22;23m");
-
-		/* Bold. */
-
-		if (!TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_BOLD) &&
-		    TERMBIT_ISSET(arg, TERMBITS_BOLD))
-			put_string("\e[1m");
-		if (TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_BOLD) &&
-		    !TERMBIT_ISSET(arg, TERMBITS_BOLD))
-			put_string("\e[22m");
-
-		/* Underline. */
-
-		if (!TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_UNDER) &&
-		    TERMBIT_ISSET(arg, TERMBITS_UNDER))
-			put_string("\e[4m");
-		if (TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_UNDER) &&
-		    !TERMBIT_ISSET(arg, TERMBITS_UNDER))
-			put_string("\e[24m");
-
-		/* Colour. */
-
-		if (p->ascii->ansi_opts & TERMESC_ANSI_COLOUR) {
-			if (!TERMBIT_ISSET
-			    (p->ascii->lcntrl, TERMBITS_COLOUR) &&
-			    TERMBIT_ISSET(arg, TERMBITS_COLOUR)) {
-				clr = &p->colourlist[arg & 0xffff];
-				if (clr->mode == TERMCMODE_RGB)
-					snprintf(buf, sizeof(buf),
-					    "\e[38;2;%" PRIu8 ";%"
-					    PRIu8 ";%" PRIu8 "m",
-					    clr->clr.rgb[0],
-					    clr->clr.rgb[1],
-					    clr->clr.rgb[2]);
-				if (clr->mode == TERMCMODE_ANSI256)
-					snprintf(buf, sizeof(buf),
-					    "\e[38;5;%" PRIu8 "m",
-					    clr->clr.ansi256);
-				snprintf(buf, sizeof(buf), "\e[%"
-				    PRIu8 "m", clr->clr.ansi);
-				put_string(buf);
-			}
-			if (TERMBIT_ISSET
-			    (p->ascii->lcntrl, TERMBITS_COLOUR) &&
-			    !TERMBIT_ISSET(arg, TERMBITS_COLOUR)) {
-				put_string("\e[39m");
-			}
-		}
-
-		/* OSC8 link. */
-
-		if (p->ascii->ansi_opts & TERMESC_ANSI_OSC8) {
-			if (!TERMBIT_ISSET
-			    (p->ascii->lcntrl, TERMBITS_URL_START) &&
-			    TERMBIT_ISSET(arg, TERMBITS_URL_START))
-				put_string("\e]8;;");
-			if (TERMBIT_ISSET
-			    (p->ascii->lcntrl, TERMBITS_URL_START) &&
-			    !TERMBIT_ISSET(arg, TERMBITS_URL_START))
-				put_string("\e]8;;\e\\");
-		}
-	} else {
-		/*
-		 * If not an ANSI escape, ignore the URL start and end
-		 * bits, as they don't actually set a control sequence.
-		 */
-		if (TERMBIT_ISSET(arg, TERMBITS_URL) ||
-		    TERMBIT_ISSET(arg, TERMBITS_URL_END))
-			return;
+	if (TERMBIT_ISSET(arg, TERMBITS_URL_START)) {
+		if (p->ascii->url != NULL)
+			free(p->ascii->url);
+		p->ascii->url = mandoc_malloc(1);
+		p->ascii->url[0] = '\0';
 	}
 
 	/* Set the last-seen control code. */
 
-	p->ascii->lcntrl = arg;
+	p->ascii->pcntrl = arg;
 }
 
 static struct termp *
@@ -460,6 +552,7 @@ ascii_free(void *arg)
 {
 	struct termp	*p = (struct termp *)arg;
 
+	free(p->ascii->url);
 	free(p->ascii);
 	term_free(p);
 }
@@ -468,12 +561,12 @@ static void
 ascii_letter(struct termp *p, uint32_t arg)
 {
 	if (TERMBIT_ACTIVE(arg)) {
-		control_init(p, arg);
+		letter_code(p, arg);
 		return;
 	}
-	control_pre(p, arg);
+	letter_pre(p, arg);
 	put_char(arg);
-	control_post(p, arg);
+	letter_post(p, arg);
 }
 
 static void
@@ -497,6 +590,10 @@ ascii_end(struct termp *p)
 static void
 ascii_endline(struct termp *p, int nline)
 {
+	uint32_t	 lcntrl = p->ascii->lcntrl;
+	uint32_t	 tmp = TERMBIT_SET_SINGLE(TERMBITS_SET);
+	char		*url = p->ascii->url;
+
 	p->line++;
 	if ((int)p->tcol->offset > p->ti)
 		p->tcol->offset -= p->ti;
@@ -505,7 +602,32 @@ ascii_endline(struct termp *p, int nline)
 	p->ti = 0;
 	p->minbl = 0;
 	p->viscol = 0;
+
+	/*
+	 * At the end of the line, close out any open escape sequences
+	 * (including URLs) and re-open them after the line.  This is
+	 * required by less(1), which only handles escape sequences on
+	 * the current line.
+	 */
+
+	if (TERMBIT_ACTIVE(lcntrl)) {
+		p->ascii->url = NULL;
+		control_mode(p, tmp, lcntrl);
+		p->ascii->lcntrl = tmp;
+		p->ascii->url = url;
+	}
+
 	put_char('\n');
+
+	/*
+	 * This is a little awkward: if a code was closed, push it into
+	 * the pending code so it will be re-opened when non-whitespace
+	 * begins.  However, if there's a pending code already, don't
+	 * change that and let it naturally start.
+	 */
+
+	if (p->ascii->pcntrl == 0 && TERMBIT_ACTIVE(lcntrl))
+		p->ascii->pcntrl = lcntrl;
 }
 
 static void
@@ -513,6 +635,8 @@ ascii_advance(struct termp *p, size_t len)
 {
 	size_t		 dst;	/* Destination column in basic units. */
 	size_t		 sz;	/* Width of a space in basic units. */
+	uint32_t	 tmp = TERMBIT_SET_SINGLE(TERMBITS_SET);
+	char		*url = p->ascii->url;
 
 	sz = (*p->getwidth)(p, ' ', 0);
 
@@ -526,6 +650,25 @@ ascii_advance(struct termp *p, size_t len)
 		len = 256 * sz;
 
 	dst = p->viscol + len;
+
+	/*
+	 * If there will be visible white-space, close out any open
+	 * mode.  This is because ANSI underline (and link) will
+	 * continue into the white-space if not closed.  Save the
+	 * current code (and URL) and reinstate it as the pending mode,
+	 * if not already set.
+	 * control code.
+	 */
+
+	if (p->viscol + sz / 2 < dst) {
+		p->ascii->url = NULL;
+		control_mode(p, tmp, p->ascii->lcntrl);
+		if (p->ascii->pcntrl == 0)
+			p->ascii->pcntrl = p->ascii->lcntrl;
+		p->ascii->url = url;
+		p->ascii->lcntrl = tmp;
+	}
+
 	while (p->viscol + sz / 2 < dst) {
 		put_char(' ');
 		p->viscol += sz;
