@@ -61,6 +61,8 @@ are mere guesses, and some may be wrong.
   to Nab 8 Aug 2023 20:05:32 +0200 Subject: if/ie d condition always true
   loc **  exist ***  algo ***  size **  imp *
 
+- Font escapes in URLs shouldn't be rendered (arguably, no escapes
+  should be rendered in links?)  (this is a problem in groff as well)
 
 ************************************************************************
 * missing features
@@ -755,6 +757,19 @@ are mere guesses, and some may be wrong.
 ************************************************************************
 
 - the PDF file is HUGE: this can be reduced by using relative offsets
+
+
+************************************************************************
+* code issues
+************************************************************************
+
+- The idiom (1 << x) is used quite a lot, but it should be (1u << x) to
+  prevent signed overflow if ever shifting to the maximum of the value.
+- Kristaps used to use "yoda notation" (e.g., if (NULL == x)") which
+  should freely be changed for the correct "x == NULL", as compilers
+  will warn about such usage.  HOWEVER, be carefully about doing this in
+  nested parentheses (e.g., "if (!(x == y || x != z))"), because the
+  warning is turned off in nested parentheses.
 
 ************************************************************************
 * structural issues
