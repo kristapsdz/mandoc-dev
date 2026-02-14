@@ -235,11 +235,15 @@ pre_literal(DECL_ARGS)
 {
 	term_newln(p);
 
+	if (n->tok == MAN_EX)
+		term_fontrepl(p, TERMFONT_CR);
+
 	/*
 	 * Unlike .IP and .TP, .HP does not have a HEAD.
 	 * So in case a second call to term_flushln() is needed,
 	 * indentation has to be set up explicitly.
 	 */
+
 	if (n->parent->tok == MAN_HP && p->tcol->rmargin < p->maxrmargin) {
 		p->tcol->offset = p->tcol->rmargin;
 		p->tcol->rmargin = p->maxrmargin;
@@ -995,7 +999,15 @@ print_man_node(DECL_ARGS)
 	}
 
 	act = man_term_act(n->tok);
-	if ((act->flags & MAN_NOTEXT) == 0 && n->tok != MAN_SM)
+
+	/*
+	 * Reset the font unless having no text and subsequent lines
+	 * (for some macros) OR being an EX macro, which sets the font
+	 * until EE is invoked.  XXX: why is the SM in here?
+	 */
+
+	if ((act->flags & MAN_NOTEXT) == 0 && n->tok != MAN_SM &&
+	    n->tok != MAN_EX)
 		term_fontrepl(p, TERMFONT_NONE);
 
 	c = 1;
@@ -1009,7 +1021,8 @@ print_man_node(DECL_ARGS)
 
 	if (act->post != NULL)
 		(*act->post)(p, mt, n, meta);
-	if ((act->flags & MAN_NOTEXT) == 0 && n->tok != MAN_SM)
+	if ((act->flags & MAN_NOTEXT) == 0 && n->tok != MAN_SM &&
+	    n->tok != MAN_EX)
 		term_fontrepl(p, TERMFONT_NONE);
 
 out:
