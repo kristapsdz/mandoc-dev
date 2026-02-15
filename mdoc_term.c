@@ -643,9 +643,9 @@ termp_it_pre(DECL_ARGS)
 	const struct roff_node *bl, *nn;
 	size_t			ncols;	/* Number of columns in .Bl -column. */
 	size_t			dcol;	/* Column spacing in basic units. */
-	int			i;	/* Zero-based column index. */
-	int			offset;	/* Start of column in basic units. */
-	int			width;	/* Column width in basic units. */
+	size_t			i;	/* Zero-based column index. */
+	long			offset;	/* Start of column in basic units. */
+	long			width;	/* Column width in basic units. */
 	enum mdoc_list		type;
 
 	if (n->type == ROFFT_BLOCK) {
@@ -720,7 +720,7 @@ termp_it_pre(DECL_ARGS)
 		 */
 
 		for (i = 0, nn = n->prev;
-		    nn->prev && i < (int)ncols; nn = nn->prev, i++) {
+		    nn->prev && i < ncols; nn = nn->prev, i++) {
 			offset += term_strlen(p, bl->norm->Bl.cols[i],
 			    TERMFONT_NONE);
 			offset += dcol;
@@ -732,7 +732,7 @@ termp_it_pre(DECL_ARGS)
 		 * adjusted to the default width of 10, or, for the last
 		 * column, stretched to the right margin.
 		 */
-		if (i >= (int)ncols)
+		if (i >= ncols)
 			break;
 
 		/*
@@ -1487,7 +1487,7 @@ termp_fa_pre(DECL_ARGS)
 static int
 termp_bd_pre(DECL_ARGS)
 {
-	int			 offset;  /* In basic units. */
+	long			 offset;  /* In basic units. */
 
 	if (n->type == ROFFT_BLOCK) {
 		print_bvspace(p, n, n);
