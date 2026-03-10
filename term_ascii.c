@@ -222,10 +222,16 @@ control_mode(const struct termp *p, uint32_t newc, uint32_t oldc)
 		/*
 		 * Append any colour ANSI values as well.  No need for
 		 * bit fields here: these values will only be used once.
+		 * Since the colour field consists of both a control bit
+		 * and the colour itself, check the colour field as well
+		 * when seeing whether to change.
 		 */
-		if (!TERMBIT_ISSET
-		    (oldc, TERMBITS_COLOUR) &&
-		    TERMBIT_ISSET(newc, TERMBITS_COLOUR)) {
+		if ((!TERMBIT_ISSET
+		     (oldc, TERMBITS_COLOUR) &&
+		     TERMBIT_ISSET(newc, TERMBITS_COLOUR)) ||
+		    (TERMBIT_ISSET(oldc, TERMBITS_COLOUR) &&
+		     TERMBIT_ISSET(newc, TERMBITS_COLOUR) &&
+		     (oldc & 0xffff) != (newc & 0xffff))) {
 			sz = strlen(buf);
 			clr = &p->colourlist[newc & 0xffff];
 			if (clr->mode == TERMCMODE_RGB)
