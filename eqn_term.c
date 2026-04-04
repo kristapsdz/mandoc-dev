@@ -28,6 +28,7 @@
 
 #include "eqn.h"
 #include "out.h"
+#include "roff.h"
 #include "term.h"
 
 static	const enum termfont fontmap[EQNFONT__MAX] = {

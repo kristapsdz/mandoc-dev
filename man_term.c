@@ -327,8 +327,6 @@ pre_B(DECL_ARGS)
 static int
 pre_MR(DECL_ARGS)
 {
-
-	term_ansi_colourset(TERMCABLE_MANPAGE, p, (int)n->type);
 	term_fontrepl(p, TERMFONT_NONE);
 	n = n->child;
 	if (n != NULL) {
@@ -676,8 +674,6 @@ pre_SS(DECL_ARGS)
 {
 	int	 i;
 
-	term_ansi_colourset(TERMCABLE_SUBSECTION, p, (int)n->type);
-
 	switch (n->type) {
 	case ROFFT_BLOCK:
 		mt->lmargin[mt->lmargincur] = term_len(p, 7);
@@ -719,8 +715,6 @@ static int
 pre_SH(DECL_ARGS)
 {
 	int	 i;
-
-	term_ansi_colourset(TERMCABLE_SECTION, p, (int)n->type);
 
 	switch (n->type) {
 	case ROFFT_BLOCK:
@@ -998,6 +992,7 @@ print_man_node(DECL_ARGS)
 		return;
 	}
 
+	term_ansi_colourset(n->tok, n->type, p);
 	act = man_term_act(n->tok);
 
 	/*
@@ -1048,10 +1043,11 @@ print_man_nodelist(DECL_ARGS)
 static void
 print_man_foot(struct termp *p, const struct roff_meta *meta)
 {
-	char			*title;
-	size_t			 datelen, titlen;  /* In basic units. */
+	char	*title;
+	size_t	 datelen, titlen;  /* In basic units. */
+	int	 colouri = p->colouri;
 
-	term_ansi_colourset(TERMCABLE_FOOT, p, -1);
+	term_ansi_colourset(MAN_TH, ROFFT_ELEM, p);
 
 	assert(meta->title != NULL);
 	assert(meta->msec != NULL);
@@ -1109,17 +1105,18 @@ print_man_foot(struct termp *p, const struct roff_meta *meta)
         p->tcol->offset = 0;
         p->flags = 0;
 	free(title);
-	term_ansi_colourpopq(p, 0);
+	term_ansi_colourpopq(p, colouri);
 }
 
 static void
 print_man_head(struct termp *p, const struct roff_meta *meta)
 {
-	const char		*volume;
-	char			*title;
-	size_t			 vollen, titlen;  /* In basic units. */
+	const char	*volume;
+	char		*title;
+	size_t		 vollen, titlen;  /* In basic units. */
+	int	 	 colouri = p->colouri;
 
-	term_ansi_colourset(TERMCABLE_HEAD, p, -1);
+	term_ansi_colourset(MAN_TH, ROFFT_ELEM, p);
 
 	assert(meta->title != NULL);
 	assert(meta->msec != NULL);
@@ -1170,5 +1167,5 @@ print_man_head(struct termp *p, const struct roff_meta *meta)
 	p->tcol->rmargin = p->maxrmargin;
 	term_vspace(p);
 	free(title);
-	term_ansi_colourpopq(p, 0);
+	term_ansi_colourpopq(p, colouri);
 }

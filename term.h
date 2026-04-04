@@ -98,26 +98,6 @@ enum	termcmode {
 	TERMCMODE_RGB,
 };
 
-/*
- * These are parts of a document which may be given a colour.  They are
- * either generalised between mdoc(7) and man(7) (e.g., a section), or
- * specific to a mode (e.g., a flag).
- */
-enum	termcable {
-	TERMCABLE_HEAD,			/* Document head */
-	TERMCABLE_FOOT,			/* Document foot */
-	TERMCABLE_SECTION,		/* SH, Sh */
-	TERMCABLE_SUBSECTION,		/* SS, Ss */
-	TERMCABLE_NAME,			/* Nm (mdoc) */
-	TERMCABLE_FLAG,			/* Fl (mdoc) */
-	TERMCABLE_VARIABLE,		/* Vt (mdoc) */
-	TERMCABLE_FUNCTION,		/* Fo, Fn (mdoc) */
-	TERMCABLE_FUNCTIONTYPE,		/* Ft (mdoc) */
-	TERMCABLE_ARGUMENT,		/* Ar (mdoc) */
-	TERMCABLE_COMMAND,		/* Cm (mdoc) */
-	TERMCABLE_MANPAGE,		/* Xr (mdoc), MR (man) */
-};
-
 struct	eqn_box;
 struct	roff_meta;
 struct	roff_node;
@@ -137,8 +117,8 @@ struct	termp_col {
 };
 
 struct	termp_clr {
-	enum termcable	 type;		/* What node types are colourable. */
-	int		 cls;		/* Its enum roff_type or -1 for all */
+	enum roff_tok	 tok;
+	enum roff_type	 type;
 	union {
 		uint8_t	 rgb[3];	/* The colour to use. */
 		uint8_t	 ansi;		/* The ANSI colour code. */
@@ -257,7 +237,7 @@ void		  term_tab_free(void);
 int		  term_ansi_init_colour(struct termp *, const char *, const char *);
 int		  term_ansi_init_osc8(struct termp *, int);
 void		  term_ansi_colourpopq(struct termp *, int);
-size_t            term_ansi_colourset(enum termcable, struct termp *, int);
+size_t            term_ansi_colourset(enum roff_tok, enum roff_type, struct termp *);
 
 void		  term_fontpush(struct termp *, enum termfont);
 void		  term_fontpop(struct termp *);

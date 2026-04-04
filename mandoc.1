@@ -297,35 +297,18 @@ for the default of
 encoding, or
 .Ar ansi
 for ANSI encoding.
-.It Cm colours Ns = Ns Op Ns Oo Ar type Ns Oo Ns \&. Ns Ar class Oc Ns = Ns Ar colour Oc Ns + | Ar auto
+.It Cm colours Ns Op = Ns Ns Oo Ar macro Ns = Ns Ar colour Oc Ns + | Ar auto
 Enable ANSI colouring for the given
-.Ar type
-of content.
-Valid types for both formats are
-.Ar section ,
-.Ar subsection ,
-.Ar head ,
-.Ar foot ,
-and
-.Ar manpage .
-For
-.Xr mdoc 7 ,
-.Ar name ,
-.Ar flag ,
-.Ar argument ,
-.Ar command ,
-.Ar function ,
-.Ar functiontype ,
-and
-.Ar variable
-are also available.
-These correspond to specific input macros.
-Each macro may be optionally narrowed into its
-.Ar class ,
-currently limited to the node types in
-.Fl T Ns Ar tree
-or
-.Ar all .
+.Ar macro ,
+for example,
+.Li \&Vt=blue .
+The exception is
+.Ar \&Fn ,
+which is internally broken down into
+.Ar \&Fo
+for the name and
+.Ar \&Fa
+for the arguments.
 The
 .Ar colour
 may be an ANSI colour name

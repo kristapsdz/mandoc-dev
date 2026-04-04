@@ -34,6 +34,7 @@
 
 #include "mandoc_aux.h"
 #include "out.h"
+#include "roff.h"
 #include "term.h"
 #include "manconf.h"
 #include "main.h"

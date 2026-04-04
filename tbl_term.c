@@ -33,6 +33,7 @@
 #include "mandoc.h"
 #include "tbl.h"
 #include "out.h"
+#include "roff.h"
 #include "term.h"
 
 #define	IS_HORIZ(cp)	((cp)->pos == TBL_CELL_HORIZ || \

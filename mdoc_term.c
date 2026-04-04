@@ -400,6 +400,7 @@ print_mdoc_node(DECL_ARGS)
 			return;
 		}
 		assert(n->tok >= MDOC_Dd && n->tok < MDOC_MAX);
+		term_ansi_colourset(n->tok, n->type, p);
 		act = mdoc_term_acts + (n->tok - MDOC_Dd);
 		if (act->pre != NULL &&
 		    (n->end == ENDBODY_NOT || n->child != NULL))
@@ -451,8 +452,7 @@ print_mdoc_foot(struct termp *p, const struct roff_meta *meta)
 	char	*title;
 	size_t	 datelen, titlen;  /* In basic units. */
 	int	 flags = p->flags;
-
-	term_ansi_colourset(TERMCABLE_FOOT, p, -1);
+	int	 colouri = p->colouri;
 
 	assert(meta->title != NULL);
 
@@ -475,7 +475,9 @@ print_mdoc_foot(struct termp *p, const struct roff_meta *meta)
 	p->trailspace = 1;
 	p->flags |= TERMP_NOSPACE | TERMP_NOBREAK;
 
+	term_ansi_colourset(MDOC_Os, ROFFT_ELEM, p);
 	term_word(p, meta->os);
+	term_ansi_colourpopq(p, colouri);
 	term_flushln(p);
 
 	/* At the bottom in the middle: manual date. */
@@ -485,7 +487,9 @@ print_mdoc_foot(struct termp *p, const struct roff_meta *meta)
 	    p->maxrmargin - titlen : 0;
 	p->flags |= TERMP_NOSPACE;
 
+	term_ansi_colourset(MDOC_Dd, ROFFT_ELEM, p);
 	term_word(p, meta->date);
+	term_ansi_colourpopq(p, colouri);
 	term_flushln(p);
 
 	/* Bottom right corner: manual title and section. */
@@ -496,23 +500,24 @@ print_mdoc_foot(struct termp *p, const struct roff_meta *meta)
 	p->flags &= ~TERMP_NOBREAK;
 	p->flags |= TERMP_NOSPACE;
 
+	term_ansi_colourset(MDOC_Dt, ROFFT_ELEM, p);
 	term_word(p, title);
+	term_ansi_colourpopq(p, colouri);
 	term_flushln(p);
 
 	p->tcol->offset = 0;
 	p->flags = flags;
 	free(title);
-	term_ansi_colourpopq(p, 0);
 }
 
 static void
 print_mdoc_head(struct termp *p, const struct roff_meta *meta)
 {
-	char			*volume, *title;
-	size_t			 vollen, titlen;  /* In basic units. */
+	char	*volume, *title;
+	size_t	 vollen, titlen;  /* In basic units. */
+	int	 colouri = p->colouri;
 
-	term_ansi_colourset(TERMCABLE_HEAD, p, -1);
-
+	term_ansi_colourset(MDOC_Dt, ROFFT_ELEM, p);
 	assert(meta->vol != NULL);
 
 	if (meta->arch == NULL)
@@ -569,7 +574,7 @@ print_mdoc_head(struct termp *p, const struct roff_meta *meta)
 	p->tcol->rmargin = p->maxrmargin;
 	free(title);
 	free(volume);
-	term_ansi_colourpopq(p, 0);
+	term_ansi_colourpopq(p, colouri);
 }
 
 /*
@@ -977,8 +982,6 @@ termp_nm_pre(DECL_ARGS)
 {
 	const char	*cp;
 
-	term_ansi_colourset(TERMCABLE_NAME, p, (int)n->type);
-
 	if (n->type == ROFFT_BLOCK) {
 		p->flags |= TERMP_PREKEEP;
 		return 1;
@@ -1054,8 +1057,6 @@ termp_nm_post(DECL_ARGS)
 static int
 termp_ar_pre(DECL_ARGS)
 {
-
-	term_ansi_colourset(TERMCABLE_ARGUMENT, p, (int)n->type);
 	return termp_under_pre(p, pair, meta, n);
 }
 
@@ -1066,7 +1067,6 @@ static int
 termp_cm_pre(DECL_ARGS)
 {
 
-	term_ansi_colourset(TERMCABLE_COMMAND, p, (int)n->type);
 	return termp_bold_pre(p, pair, meta, n);
 }
 
@@ -1074,8 +1074,6 @@ static int
 termp_fl_pre(DECL_ARGS)
 {
 	struct roff_node *nn;
-
-	term_ansi_colourset(TERMCABLE_FLAG, p, (int)n->type);
 
 	term_fontpush(p, TERMFONT_BOLD);
 	term_word(p, "\\-");
@@ -1197,9 +1195,6 @@ termp_bl_post(DECL_ARGS)
 static int
 termp_xr_pre(DECL_ARGS)
 {
-
-	term_ansi_colourset(TERMCABLE_MANPAGE, p, (int)n->type);
-
 	if (NULL == (n = n->child))
 		return 0;
 
@@ -1277,8 +1272,6 @@ synopsis_pre(struct termp *p, struct roff_node *n)
 static int
 termp_vt_pre(DECL_ARGS)
 {
-	term_ansi_colourset(TERMCABLE_VARIABLE, p, (int)n->type);
-
 	switch (n->type) {
 	case ROFFT_ELEM:
 		return termp_ft_pre(p, pair, meta, n);
@@ -1316,8 +1309,6 @@ static int
 termp_sh_pre(DECL_ARGS)
 {
 	struct roff_node	*np;
-
-	term_ansi_colourset(TERMCABLE_SECTION, p, (int)n->type);
 
 	switch (n->type) {
 	case ROFFT_BLOCK:
@@ -1389,9 +1380,6 @@ termp_d1_pre(DECL_ARGS)
 static int
 termp_ft_pre(DECL_ARGS)
 {
-	if (n->tok == MDOC_Ft)
-		term_ansi_colourset(TERMCABLE_FUNCTIONTYPE, p, (int)n->type);
-
 	synopsis_pre(p, n);
 	return termp_under_pre(p, pair, meta, n);
 }
@@ -1399,10 +1387,9 @@ termp_ft_pre(DECL_ARGS)
 static int
 termp_fn_pre(DECL_ARGS)
 {
-	size_t		 rmargin = 0;
-	int		 pretty;
-
-	term_ansi_colourset(TERMCABLE_FUNCTION, p, (int)n->type);
+	size_t	 rmargin = 0;
+	int	 pretty;
+	int	 colouri = p->colouri, colouri2;
 
 	synopsis_pre(p, n);
 	pretty = n->flags & NODE_SYNPRETTY;
@@ -1415,10 +1402,13 @@ termp_fn_pre(DECL_ARGS)
 		p->flags |= TERMP_NOBREAK | TERMP_BRIND | TERMP_HANG;
 	}
 
+	/* Override colour style Fn leading -> Fo (head). */
 	assert(n->type == ROFFT_TEXT);
+	term_ansi_colourset(MDOC_Fo, ROFFT_HEAD, p);
 	term_fontpush(p, TERMFONT_BOLD);
 	term_word(p, n->string);
 	term_fontpop(p);
+	term_ansi_colourpopq(p, colouri);
 
 	if (pretty) {
 		term_flushln(p);
@@ -1433,12 +1423,16 @@ termp_fn_pre(DECL_ARGS)
 	p->flags |= TERMP_NOSPACE;
 
 	for (n = n->next; n; n = n->next) {
+		colouri2 = p->colouri;
+		/* Override colour style Fn arguments -> Fa (elem). */
 		assert(n->type == ROFFT_TEXT);
+		term_ansi_colourset(MDOC_Fa, ROFFT_ELEM, p);
 		term_fontpush(p, TERMFONT_UNDER);
 		if (pretty)
 			p->flags |= TERMP_NBRWORD;
 		term_word(p, n->string);
 		term_fontpop(p);
+		term_ansi_colourpopq(p, colouri2);
 
 		if (n->next) {
 			p->flags |= TERMP_NOSPACE;
@@ -1568,8 +1562,6 @@ termp_pf_post(DECL_ARGS)
 static int
 termp_ss_pre(DECL_ARGS)
 {
-	term_ansi_colourset(TERMCABLE_SUBSECTION, p, (int)n->type);
-
 	switch (n->type) {
 	case ROFFT_BLOCK:
 		if (roff_node_prev(n) == NULL)
@@ -1810,8 +1802,6 @@ static int
 termp_fo_pre(DECL_ARGS)
 {
 	size_t rmargin;
-
-	term_ansi_colourset(TERMCABLE_FUNCTION, p, (int)n->type);
 
 	switch (n->type) {
 	case ROFFT_BLOCK:

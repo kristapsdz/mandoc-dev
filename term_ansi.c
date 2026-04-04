@@ -28,8 +28,8 @@
 
 #include "mandoc_aux.h"
 #include "out.h"
-#include "term.h"
 #include "roff.h"
+#include "term.h"
 
 /*
  * If `less -R` isn't defined on this machine, then ANSI escapes aren't
@@ -64,46 +64,6 @@ static const struct clrnamemap {
 	{ "brightcyan",	 	 96, 14, { 85, 255, 255 } },
 	{ "brightwhite",	 97, 15, { 255, 255, 255 } },
 	{ NULL,		 	  0,  0, { 0, 0, 0 } },
-};
-
-/*
- * Map between the name of a colourable part (e.g., a section or a flag)
- * and the enumeration value for it.
- */
-static const struct clrclsmap {
-	const char	*name;	/* Name on the command line. */
-	enum termcable 	 type;	/* Internal colourable code. */
-} clrclsmap[] = {
-	{ "head",	 TERMCABLE_HEAD },
-	{ "foot",	 TERMCABLE_FOOT },
-	{ "section",	 TERMCABLE_SECTION },
-	{ "subsection",	 TERMCABLE_SUBSECTION },
-	{ "name",	 TERMCABLE_NAME },
-	{ "flag",	 TERMCABLE_FLAG },
-	{ "function",	 TERMCABLE_FUNCTION },
-	{ "functiontype",TERMCABLE_FUNCTIONTYPE },
-	{ "variable",	 TERMCABLE_VARIABLE },
-	{ "arg",	 TERMCABLE_ARGUMENT },
-	{ "cmd",	 TERMCABLE_COMMAND },
-	{ "manpage",	 TERMCABLE_MANPAGE },
-	{ NULL,		 0 },
-};
-
-static const struct clrroffmap {
-	const char	*name;
-	enum roff_type	 type;
-} clrroffmap[] = {
-	{ "root",	 ROFFT_ROOT },
-	{ "block",	 ROFFT_BLOCK },
-	{ "head",	 ROFFT_HEAD },
-	{ "body",	 ROFFT_BODY },
-	{ "tail",	 ROFFT_TAIL },
-	{ "elem",	 ROFFT_ELEM },
-	{ "text",	 ROFFT_TEXT },
-	{ "comment",	 ROFFT_COMMENT },
-	{ "tbl",	 ROFFT_TBL },
-	{ "eqn",	 ROFFT_EQN },
-	{ NULL ,	 -1 }
 };
 
 /*
@@ -215,31 +175,39 @@ term_ansi_init_colour(struct termp *p, const char *ncp, const char *modestr)
 	size_t		 i, j, sz;
 	struct termp_clr clr;
 	char		 r[8], g[8], b[8], ansi256[8];
-	enum termcmode	 mode = TERMCMODE_ANSI;
+	enum termcmode	 mode = TERMCMODE_RGB;
 
 	if (ncp == NULL)
 		return 0;
 
 	if (modestr != NULL && strcmp(modestr, "ansi256") == 0)
 		mode = TERMCMODE_ANSI256;
+	else if (modestr != NULL && strcmp(modestr, "ansi") == 0)
+		mode = TERMCMODE_ANSI;
 	else if (modestr != NULL && strcmp(modestr, "rgb") == 0)
 		mode = TERMCMODE_RGB;
 
 	cp = ncp;
 	if (*cp == '\0' || strcmp(cp, "auto") == 0) {
-		cp = "head=rgb(185;185;185)"
-		    ":foot=rgb(125;125;125)"
-		    ":flag=rgb(255;85;255)"
-		    ":functiontype=rgb(205;85;205)"
-		    ":function.head=rgb(225;85;225)"
-		    ":function.elem=rgb(225;85;225)"
-		    ":variable.body=rgb(225;85;225)"
-		    ":arg=rgb(185;65;255)"
-		    ":cmd=rgb(185;65;255)"
-		    ":function.body=rgb(185;185;185)"
-		    ":manpage=rgb(44;200;200)"
-		    ":section=rgb(85;255;255)"
-		    ":subsection=rgb(44;215;215)";
+		cp = "Ar=rgb(185;65;255)"
+		    ":Sh=rgb(85;255;255)"
+		    ":SH=rgb(85;255;255)"
+		    ":Ss=rgb(44;215;215)"
+		    ":SS=rgb(44;215;215)"
+		    ":Xr=rgb(44;200;200)"
+		    ":MR=rgb(44;200;200)"
+		    ":Cm=rgb(185;65;255)"
+		    ":Ic=rgb(185;65;255)"
+		    ":Fl=rgb(255;85;255)"
+		    ":Vt=rgb(225;85;225)"
+		    ":Ft=rgb(205;85;205)"
+		    ":Fo=rgb(255;85;225)"
+		    ":Fa=rgb(255;125;255)"
+		    ":TH=rgb(175;175;175)"
+		    ":Dt=rgb(175;175;175)"
+		    ":Dd=rgb(175;175;175)"
+		    ":Os=rgb(175;175;175)"
+		    ;
 	}
 	while (*cp != '\0') {
 		memset(&clr, 0, sizeof(struct termp_clr));
@@ -248,52 +216,36 @@ term_ansi_init_colour(struct termp *p, const char *ncp, const char *modestr)
 		/* Split into the type/class and colour. */
 
 		start = cp;
-		while (*cp != '\0' && *cp != '=' && *cp != '.')
+		while (*cp != '\0' && *cp != '=')
 			cp++;
 		if (*cp == '\0')
 			break;
 
 		/*
-		 * Begin with the type, e.g., "head".  This is required,
-		 * as it defines where the colour will be applied.  If
-		 * it's not given, just bail out.
+		 * Begin with the type.  This is required, as it defines
+		 * where the colour will be applied.  If it's not given,
+		 * just bail out.
+		 * Scan for only man and mdoc macro types, as there are
+		 * duplicate names.
 		 */
 
-		assert(*cp == '=' || *cp == '.');
+		assert(*cp == '=');
 		sz = cp - start;
-		for (i = 0; clrclsmap[i].name != NULL; i++)
-			if (sz == strlen(clrclsmap[i].name) &&
-			    strncmp(start, clrclsmap[i].name, sz) == 0) {
-				clr.type = clrclsmap[i].type;
+
+		clr.tok = 0;
+		for (clr.tok = MDOC_Dd; clr.tok < MDOC_MAX; clr.tok++)
+			if (roff_name[clr.tok] != NULL &&
+			    sz == strlen(roff_name[clr.tok]) &&
+			    strncmp(roff_name[clr.tok], start, sz) == 0)
 				break;
-			}
-		if (clrclsmap[i].name == NULL)
-			break;
-
-		/*
-		 * The class is a little more subtle and maps to the
-		 * class of a node.  For example, a section will have a
-		 * "head" (the section name) and "body" (the contents).
-		 * Elements like flags only have the "elem".  These can
-		 * be seen in mandoc -Ttree.  By default, apply the
-		 * colour to all classes with -1.
-		 */
-
-		clr.cls = -1;
-		if (*cp == '.') {
-			start = ++cp;
-			while (*cp != '\0' && *cp != '=')
-				cp++;
-			assert(*cp != '\0');
-			sz = cp - start;
-			clr.cls = -1;
-			for (i = 0; clrroffmap[i].name != NULL; i++)
-				if (sz == strlen(clrroffmap[i].name) &&
-				    strncmp(start, clrroffmap[i].name, sz) == 0) {
-					clr.cls = (int)clrroffmap[i].type;
+		if (clr.tok == MDOC_MAX)
+			for (clr.tok = MAN_TH; clr.tok < MAN_MAX; clr.tok++)
+				if (roff_name[clr.tok] != NULL &&
+				    sz == strlen(roff_name[clr.tok]) &&
+				    strncmp(roff_name[clr.tok], start, sz) == 0)
 					break;
-				}
-		}
+		if (clr.tok == MAN_MAX)
+			break;
 
 		/*
 		 * Lastly, parse the colour itself.  This can either be
@@ -447,17 +399,21 @@ term_colourpush(struct termp *p, size_t c)
  * Return the current colour index.
  */
 size_t
-term_ansi_colourset(enum termcable type, struct termp *p, int cls)
+term_ansi_colourset(enum roff_tok tok, enum roff_type type, struct termp *p)
 {
 	size_t	 i, sv = p->colouri;
 
+	if ((tok == MDOC_Sh || tok == MAN_SH) && type != ROFFT_HEAD)
+		return sv;
+	if (tok == MDOC_Fo && type != ROFFT_HEAD)
+		return sv;
+	if ((tok == MDOC_Ss || tok == MAN_SS) && type != ROFFT_HEAD)
+		return sv;
+	if (tok == MDOC_Vt && type != ROFFT_BODY)
+		return sv;
+
 	for (i = 0; i < p->colourlistsz; i++) {
-		if (p->colourlist[i].type != type)
-			continue;
-		if (cls == -1 || /* Wildcard element (e.g., document head) */
-		    p->colourlist[i].cls == cls || /* Matching type */
-		    (p->colourlist[i].cls == -1 && /* User wildcard request */
-		     (cls == ROFFT_HEAD || cls == ROFFT_ELEM))) {
+		if (p->colourlist[i].tok == tok) {
 			term_colourpush(p, i);
 			return sv;
 		}
@@ -513,7 +469,7 @@ term_ansi_init_osc8(struct termp *p, int enabled)
 }
 
 void
-term_ansi_colourset(enum termcable type, struct termp *p, int cls)
+term_ansi_colourset(enum roff_tok tok, enum roff_type type, struct termp *p)
 {
 }
 

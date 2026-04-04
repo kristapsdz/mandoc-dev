@@ -25,6 +25,7 @@
 
 #include "mandoc_aux.h"
 #include "out.h"
+#include "roff.h"
 #include "term.h"
 
 struct tablist {
