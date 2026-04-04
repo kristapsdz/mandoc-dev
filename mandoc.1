@@ -571,7 +571,7 @@ are rendered as code spans and code blocks in the markdown output,
 non-ASCII characters are transliterated to ASCII approximations in
 these contexts.
 .Pp
-Markdown is a very weak markup language, so all semantic markup is
+Markdown is a syntactic markup language, so all semantic markup is
 lost, and even part of the presentational markup may be lost.
 Do not use this as an intermediate step in converting to HTML;
 instead, use
@@ -579,11 +579,8 @@ instead, use
 directly.
 .Pp
 The
-.Xr man 7 ,
-.Xr tbl 7 ,
-and
-.Xr eqn 7
-input languages are not supported by
+.Xr man 7
+input language is not supported by
 .Fl T Cm markdown
 output mode.
 .Ss PDF Output
