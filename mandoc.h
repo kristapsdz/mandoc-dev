@@ -1,4 +1,4 @@
-/* $Id: mandoc.h,v 1.283 2025/01/05 18:14:39 schwarze Exp $ */
+/* $Id: mandoc.h,v 1.284 2026/04/17 15:32:01 schwarze Exp $ */
 /*
  * Copyright (c) 2012-2022, 2025 Ingo Schwarze <schwarze@openbsd.org>
  * Copyright (c) 2010, 2011, 2014 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -285,8 +285,10 @@ enum	mandocerr {
 	MANDOCERR_GZDOPEN,
 	MANDOCERR_MKSTEMP,
 	MANDOCERR_OPEN,
+	MANDOCERR_PATH,
 	MANDOCERR_PLEDGE,
 	MANDOCERR_READ,
+	MANDOCERR_UNVEIL,
 	MANDOCERR_WAIT,
 	MANDOCERR_WRITE,
 
