@@ -1,4 +1,4 @@
-/* $Id: manpath.c,v 1.47 2026/08/16 12:02:52 schwarze Exp $ */
+/* $Id: manpath.c,v 1.48 2026/08/17 08:32:57 schwarze Exp $ */
 /*
  * Copyright (c) 2011, 2014, 2015, 2017-2021, 2026
  *               Ingo Schwarze <schwarze@openbsd.org>
@@ -93,6 +93,7 @@ manpath_base(struct manpaths *dirs)
 	manpath_parseline(dirs, path_base, '\0');
 }
 
+#if HAVE_UNVEIL
 int
 manpath_unveil(struct manpaths *dirs, int writeable)
 {
@@ -126,6 +127,7 @@ manpath_unveil(struct manpaths *dirs, int writeable)
 	}
 	return 0;
 }
+#endif
 
 /*
  * Parse a FULL pathname from a colon-separated list of arrays.
