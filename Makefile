@@ -1,4 +1,4 @@
-# $Id: Makefile,v 1.545 2026/08/17 08:32:57 schwarze Exp $
+# $Id: Makefile,v 1.546 2026/08/18 17:10:48 schwarze Exp $
 #
 # Copyright (c) 2011, 2013-2022 Ingo Schwarze <schwarze@openbsd.org>
 # Copyright (c) 2010, 2011, 2012 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -44,6 +44,7 @@ TESTSRCS	 = test-attribute.c \
 		   test-recvmsg.c \
 		   test-rewb-bsd.c \
 		   test-rewb-sysv.c \
+		   test-sandbox_init.c \
 		   test-strcasestr.c \
 		   test-stringlist.c \
 		   test-strlcat.c \
