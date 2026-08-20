@@ -1,4 +1,4 @@
-/* $Id: tbl_html.c,v 1.42 2025/07/16 14:33:08 schwarze Exp $ */
+/* $Id: tbl_html.c,v 1.43 2026/08/20 12:30:59 schwarze Exp $ */
 /*
  * Copyright (c) 2014, 2015, 2017, 2018, 2021, 2022
  *               Ingo Schwarze <schwarze@openbsd.org>
@@ -29,7 +29,6 @@
 #include "mandoc_dbg.h"
 #endif
 #include "mandoc.h"
-#include "roff.h"
 #include "tbl.h"
 #include "out.h"
 #include "html.h"
