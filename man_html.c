@@ -1,4 +1,4 @@
-/* $Id: man_html.c,v 1.188 2025/06/26 17:06:34 schwarze Exp $ */
+/* $Id: man_html.c,v 1.189 2026/08/21 11:16:47 schwarze Exp $ */
 /*
  * Copyright (c) 2013-2020,2022-2023,2025 Ingo Schwarze <schwarze@openbsd.org>
  * Copyright (c) 2008-2012, 2014 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -185,7 +185,7 @@ print_man_node(MAN_ARGS)
 			return;
 		}
 		if (*n->string == ' ' && n->flags & NODE_LINE &&
-		    (h->flags & HTML_NONEWLINE) == 0)
+		    (h->flags & HTML_NONEWLINE) == 0 && h->noindent == 0)
 			print_otag(h, TAG_BR, "");
 		else if (n->flags & NODE_DELIMC)
 			h->flags |= HTML_NOSPACE;
