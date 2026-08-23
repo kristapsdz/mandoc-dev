@@ -1,6 +1,6 @@
 ************************************************************************
 * Official mandoc TODO.
-* $Id: TODO,v 1.343 2026/08/23 15:51:28 schwarze Exp $
+* $Id: TODO,v 1.344 2026/08/23 19:49:21 schwarze Exp $
 ************************************************************************
 
 Many issues are annotated for difficulty as follows:
@@ -468,10 +468,6 @@ are mere guesses, and some may be wrong.
   When doing this, also check the transparency behaviour
   of quoting macros including .Pq .Pc .Dq .Dc.
   loc *  exist *  algo *  size *  imp *
-
-- the man(7) single-font macros (e.g. .B) use .itc,
-  so ".B foo\c" followed by "bar" prints "bar" in bold
-  gbranden@ Sun, 5 Jun 2022 18:08:46 -0500
 
 - a line starting with "\fB something" counts as starting with whitespace
   and triggers a line break; found in audio/normalize-mp3(1)
