@@ -1,4 +1,4 @@
-/* $Id: read.c,v 1.222 2026/08/18 14:02:56 schwarze Exp $ */
+/* $Id: read.c,v 1.223 2026/09/08 21:12:59 schwarze Exp $ */
 /*
  * Copyright (c) 2010-2022, 2026 Ingo Schwarze <schwarze@openbsd.org>
  * Copyright (c) 2008, 2009, 2010, 2011 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -544,11 +544,11 @@ mparse_end(struct mparse *curp)
 {
 	if (curp->man->meta.macroset == MACROSET_NONE)
 		curp->man->meta.macroset = MACROSET_MAN;
+	roff_endparse(curp->roff);
 	if (curp->man->meta.macroset == MACROSET_MDOC)
 		mdoc_endparse(curp->man);
 	else
 		man_endparse(curp->man);
-	roff_endparse(curp->roff);
 }
 
 /*
