@@ -1,4 +1,4 @@
-/* $Id: term.c,v 1.295 2026/01/06 21:16:38 schwarze Exp $ */
+/* $Id: term.c,v 1.296 2026/10/07 12:40:39 schwarze Exp $ */
 /*
  * Copyright (c) 2010-2022, 2025, 2026 Ingo Schwarze <schwarze@openbsd.org>
  * Copyright (c) 2008, 2009, 2010, 2011 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -617,7 +617,9 @@ term_word(struct termp *p, const char *word)
 			bufferc(p, ASCII_NBRZW);
 			continue;
 		case ESCAPE_SPECIAL:
-			if (p->enc == TERMENC_ASCII) {
+			if (*seq == ':' && sz == 1)
+				bufferc(p, ASCII_BREAK);
+			else if (p->enc == TERMENC_ASCII) {
 				cp = mchars_spec2str(seq, sz, &ssz);
 				if (cp != NULL)
 					encode(p, cp, ssz);
