@@ -437,11 +437,12 @@ main(int argc, char *argv[])
 	}
 
 	/*
-	 * For the -T locale and -T utf8 output formats,
+	 * For the -T locale, utf8, and markdown output formats,
 	 * setlocale(3) needs to read locale configuration files.
 	 */
 
-	if (outst.outtype == OUTT_LOCALE || outst.outtype == OUTT_UTF8) {
+	if (outst.outtype == OUTT_LOCALE || outst.outtype == OUTT_UTF8 ||
+	    outst.outtype == OUTT_MARKDOWN) {
 		if (unveil(_PATH_LOCALE, "r") == -1) {
 			mandoc_msg(MANDOCERR_UNVEIL, 0, 0, "%s: %s",
 			    _PATH_LOCALE, strerror(errno));
@@ -734,6 +735,7 @@ main(int argc, char *argv[])
 		case OUTT_HTML:
 			html_free(outst.outdata);
 			break;
+		case OUTT_MARKDOWN:
 		case OUTT_UTF8:
 		case OUTT_LOCALE:
 		case OUTT_ASCII:
@@ -1146,9 +1148,20 @@ check_xr(struct manpaths *paths, int startdir)
 static void
 outdata_alloc(struct outstate *outst, struct manoutput *outconf)
 {
+	struct manoutput	 mdopts;
+
 	switch (outst->outtype) {
 	case OUTT_HTML:
 		outst->outdata = html_alloc(outconf);
+		break;
+	case OUTT_MARKDOWN:
+		/*
+		 * Don't use any passed-in options: this is only used
+		 * for equations and tables.
+		 */
+		memset(&mdopts, 0, sizeof(struct manoutput));
+		mdopts.encoding = (char *)"none";
+		outst->outdata = utf8_alloc(&mdopts);
 		break;
 	case OUTT_UTF8:
 		outst->outdata = utf8_alloc(outconf);

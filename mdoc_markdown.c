@@ -26,6 +26,9 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#if HAVE_WCHAR
+#include <wchar.h>
+#endif
 
 #include "mandoc_aux.h"
 #include "mandoc.h"
@@ -38,7 +41,7 @@
 #include "tbl.h"
 
 struct	md {
-	struct termp	 *ascii;
+	struct termp	 *ascii; /* passed-in utf8_alloc() */
 };
 
 struct	md_act {
@@ -282,6 +285,8 @@ markdown_mdoc(void *arg, const struct roff_meta *mdoc)
 
 	memset(&md, 0, sizeof(struct md));
 
+	md.ascii = arg;
+
 	outflags = MD_Sm;
 	md_word(mdoc->title);
 	if (mdoc->msec != NULL) {
@@ -314,9 +319,6 @@ markdown_mdoc(void *arg, const struct roff_meta *mdoc)
 		md_word(")");
 	}
 	putchar('\n');
-
-	if (md.ascii != NULL)
-		term_free(md.ascii);
 }
 
 static void
@@ -331,8 +333,6 @@ md_nodelist(struct md *md, struct roff_node *n)
 static void
 md_node(struct md *md, struct roff_node *n)
 {
-	struct manoutput	 opts;
- 	struct termp		*ascii;
 	const struct md_act	*act;
 	int			 cond, process_children, saveflags;
 
@@ -372,10 +372,7 @@ md_node(struct md *md, struct roff_node *n)
 		if (n->span->prev == NULL) {
 			outflags |=  MD_sp;
 			md_preword();
-			assert(md->ascii == NULL);
-			memset(&opts, 0, sizeof(struct manoutput));
-			opts.encoding = (char *)"none";
-			md->ascii = utf8_alloc(&opts);
+			assert(md->ascii != NULL);
 			md->ascii->tcol->rmargin =
 			    md->ascii->maxrmargin =
 			    md->ascii->defrmargin;
@@ -385,8 +382,6 @@ md_node(struct md *md, struct roff_node *n)
 		if (n->span->next == NULL) {
 			term_flushln(md->ascii);
 			puts("```");
-			term_free(md->ascii);
-			md->ascii = NULL;
 		}
 	} else if (n->type == ROFFT_EQN) {
 		/*
@@ -395,19 +390,17 @@ md_node(struct md *md, struct roff_node *n)
 		 * fundmanetally doesn't support the equation language
 		 * without a translator, which is Hard.
 		 */
-		memset(&opts, 0, sizeof(struct manoutput));
-		opts.encoding = (char *)"none";
-		ascii = utf8_alloc(&opts);
+		assert(md->ascii != NULL);
 		/* Margins need to be set for eqn(5). */
-		ascii->tcol->rmargin = ascii->maxrmargin =
-		    ascii->defrmargin;
+		md->ascii->tcol->rmargin =
+		    md->ascii->maxrmargin =
+		    md->ascii->defrmargin;
 		outflags |=  MD_sp;
 		md_preword();
 		puts("```");
-		term_eqn(ascii, n->eqn);
-		term_flushln(ascii);
+		term_eqn(md->ascii, n->eqn);
+		term_flushln(md->ascii);
 		puts("```");
-		term_free(ascii);
 	} else if (n->tok < ROFF_MAX) {
 		switch (n->tok) {
 		case ROFF_br:
@@ -723,10 +716,23 @@ md_word(const char *s)
 				if ((uc < 0x20 && uc != 0x09) ||
 				    (uc > 0x7E && uc < 0xA0))
 					uc = 0xFFFD;
+				/*
+				 * Code blocks have pre-formatted
+				 * content, so they can't have HTML
+				 * entities.  If wprintf() and similar
+				 * exist, write directly as UTF-8;
+				 * otherwise, fall back to an ASCII
+				 * encoding, if possible.
+				 */
 				if (code_blocks) {
+#if HAVE_WCHAR
+					wprintf(L"%lc", (wchar_t)uc);
+					outcount++;
+#else
 					seq = mchars_uc2str(uc);
 					fputs(seq, stdout);
 					outcount += strlen(seq);
+#endif /* !HAVE_WCHAR */
 				} else {
 					printf("&#%d;", uc);
 					outcount++;
