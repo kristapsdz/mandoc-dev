@@ -1,6 +1,7 @@
 *.o
 *.a
 *.old
+*.edited
 Makefile.local
 config.h
 config.log
