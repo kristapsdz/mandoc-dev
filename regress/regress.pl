@@ -1,8 +1,8 @@
 #!/usr/bin/env perl
 #
-# $Id: regress.pl,v 1.17 2025/06/26 18:13:07 schwarze Exp $
+# $Id: regress.pl,v 1.18 2026/10/11 22:52:44 schwarze Exp $
 #
-# Copyright (c) 2017,2018,2019,2020,2021 Ingo Schwarze <schwarze@openbsd.org>
+# Copyright (c) 2017-2021, 2026 Ingo Schwarze <schwarze@openbsd.org>
 #
 # Permission to use, copy, modify, and distribute this software for any
 # purpose with or without fee is hereby granted, provided that the above
@@ -268,7 +268,7 @@ for my $test (@regress_tests) {
 	    $test->{NAME} =~ /^$onlytest/) {
 		$count_tag++;
 		$count_total++;
-		my @cmd = (qw(../man -l), @{$test->{MOPTS}},
+		my @cmd = (qw(../man -C /dev/null -l), @{$test->{MOPTS}},
 		    qw(-I os=OpenBSD -T ascii -O),
 		    "outfilename=$o,tagfilename=$to", "$i");
 		print "@cmd\n" if $targets{verbose};
@@ -282,7 +282,7 @@ for my $test (@regress_tests) {
 	} elsif ($targets{ascii} && !$skip_ascii{$test->{NAME}} &&
 	    $test->{NAME} =~ /^$onlytest/) {
 		sysout $o, '../mandoc', @{$test->{MOPTS}},
-		    qw(-I os=OpenBSD -T ascii), $i
+		    qw(-C /dev/null -I os=OpenBSD -T ascii), $i
 		    and fail $test->{NAME}, 'ascii:mandoc';
 		$diff_ascii = 1;
 	}
@@ -300,10 +300,10 @@ for my $test (@regress_tests) {
 		$count_man++;
 		$count_total++;
 		sysout $m, '../mandoc', @{$test->{MOPTS}},
-		    qw(-I os=OpenBSD -T man), $i
+		    qw(-C /dev/null -I os=OpenBSD -T man), $i
 		    and fail $test->{NAME}, 'man:man';
 		sysout $mo, '../mandoc', @{$test->{MOPTS}},
-		    qw(-man -I os=OpenBSD -T ascii), $m
+		    qw(-C /dev/null -man -I os=OpenBSD -T ascii), $m
 		    and fail $test->{NAME}, 'man:mandoc';
 		system @diff, $w, $mo
 		    and fail $test->{NAME}, 'man:diff';
@@ -332,7 +332,7 @@ for my $test (@utf8_tests) {
 		$count_utf8++;
 		$count_total++;
 		sysout $o, '../mandoc', @{$test->{MOPTS}},
-		    qw(-I os=OpenBSD -T utf8), $i
+		    qw(-C /dev/null -I os=OpenBSD -T utf8), $i
 		    and fail $test->{NAME}, 'utf8:mandoc';
 		system @diff, $w, $o
 		    and fail $test->{NAME}, 'utf8:diff';
@@ -361,7 +361,7 @@ for my $test (@html_tests) {
 		$count_html++;
 		$count_total++;
 		syshtml $o, '../mandoc', @{$test->{MOPTS}},
-		    qw(-T html), $i
+		    qw(-C /dev/null -T html), $i
 		    and fail $test->{NAME}, 'html:mandoc';
 		system @diff, $w, $o
 		    and fail $test->{NAME}, 'html:diff';
@@ -391,7 +391,7 @@ for my $test (@regress_tests) {
 		$count_markdown++;
 		$count_total++;
 		sysout $o, '../mandoc', @{$test->{MOPTS}},
-		    qw(-I os=OpenBSD -T markdown), $i
+		    qw(-C /dev/null -I os=OpenBSD -T markdown), $i
 		    and fail $test->{NAME}, 'markdown:mandoc';
 		system @diff, $w, $o
 		    and fail $test->{NAME}, 'markdown:diff';
@@ -420,7 +420,7 @@ for my $test (@lint_tests) {
 		$count_lint++;
 		$count_total++;
 		syslint $o, '../mandoc', @{$test->{MOPTS}},
-		    qw(-I os=OpenBSD -T lint -W all), $i
+		    qw(-C /dev/null -I os=OpenBSD -T lint -W all), $i
 		    and fail $test->{NAME}, 'lint:mandoc';
 		system @diff, $w, $o
 		    and fail $test->{NAME}, 'lint:diff';
