@@ -104,6 +104,7 @@ struct	mansearch {
 	const char	*outkey; /* show content of this macro */
 	enum argmode	 argmode; /* interpretation of arguments */
 	int		 firstmatch; /* first matching database only */
+	const char	*mandocdb_dir; /* mandoc.db directory or NULL */
 };
 
 
@@ -115,4 +116,8 @@ int	mansearch(const struct mansearch *cfg, /* options */
 		char *argv[],  /* search terms */
 		struct manpage **res, /* results */
 		size_t *ressz); /* results returned */
+void	mansearch_db_path(const char *, /* db path or NULL for none */
+		char *, /* path to MANDOC_DB (PATH_MAX or NULL) */
+		char *, /* path to temp MANDOC_DB (PATH_MAX or NULL) */
+		const char *); /* path being searched for manpages */
 void	mansearch_free(struct manpage *, size_t);

@@ -39,6 +39,43 @@ The first word on each line is the name of a configuration directive.
 .Pp
 The following directives are supported:
 .Bl -tag -width Ds
+.It Ic dbdir Op Ar path
+Override the default
+.Pa mandoc.db
+database directory.
+By default, or if unset by not providing a
+.Ar path ,
+.Pa mandoc.db
+files are written and read in the root of each manpath.
+If set, these files are written to
+.Pa path ,
+with the suffix being a unique hash of the manpath directory.
+For example, instead of being in
+.Pa /usr/share/man/mandoc.db ,
+it would be in
+.Pa /tmp/mandoc.db.12345 ,
+where
+.Pa /tmp
+is the path and
+.Li 12345
+is an opaque hash.
+.Pp
+The
+.Li $USER
+and
+.Li $HOME
+strings are replaced by the caller's
+.Ev USER
+and
+.Ev HOME ,
+respectively, if appearing as a path component.
+Use
+.Li ${USER}
+if appearing within a path component, for example
+.Li /tmp/${USER}.dbs
+or
+.Li $HOME/.cache/mandoc .
+The directory must already exist.
 .It Ic manpath Ar path
 Override the default search
 .Ar path

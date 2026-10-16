@@ -119,7 +119,7 @@ int		 mandocdb(int, char *[]);
 static	void	 dbadd(struct dba *, struct mpage *);
 static	void	 dbadd_mlink(const struct mlink *);
 static	void	 dbprune(struct dba *);
-static	void	 dbwrite(struct dba *);
+static	void	 dbwrite(const char *, const char *, struct dba *);
 static	void	 filescan(const char *);
 #if HAVE_FTS_COMPARE_CONST
 static	int	 fts_compare(const FTSENT *const *, const FTSENT *const *);
@@ -314,14 +314,14 @@ static	const struct mdoc_handler mdoc_handlers[MDOC_MAX - MDOC_Dd] = {
 	{ NULL, 0, 0 },  /* Ta */
 };
 
-
 int
 mandocdb(int argc, char *argv[])
 {
+	char		  mandoc_db[PATH_MAX], tmp_mandoc_db[PATH_MAX];
 	struct manconf	  conf;
 	struct mparse	 *mp;
 	struct dba	 *dba;
-	const char	 *path_arg, *progname;
+	const char	 *path_arg, *progname, *conf_file = NULL;
 	size_t		  j, sz;
 	int		  ch, i;
 
@@ -361,7 +361,7 @@ mandocdb(int argc, char *argv[])
 			break;
 		case 'C':
 			CHECKOP(op, ch);
-			path_arg = optarg;
+			conf_file = path_arg = optarg;
 			op = OP_CONFFILE;
 			break;
 		case 'D':
@@ -421,7 +421,12 @@ mandocdb(int argc, char *argv[])
 	mandoc_ohash_init(&mpages, 6, offsetof(struct mpage, inodev));
 	mandoc_ohash_init(&mlinks, 6, offsetof(struct mlink, file));
 
+	manconf_parse(&conf, conf_file, NULL, NULL);
+
 	if (op == OP_UPDATE || op == OP_DELETE || op == OP_TEST) {
+		if (nodb == 0)
+			mansearch_db_path(conf.dbdir, mandoc_db,
+			    tmp_mandoc_db, path_arg);
 
 #if HAVE_UNVEIL
 		if (nodb == 0 && unveil("/tmp", "rwc") == -1) {
@@ -444,12 +449,12 @@ mandocdb(int argc, char *argv[])
 			if (set_basedir(path_arg, 1) == 0)
 				goto out;
 #if HAVE_UNVEIL
-			if (unveil(MANDOC_DB "~", "rwc") == -1) {
-				say(MANDOC_DB "~", "&unveil");
+			if (unveil(tmp_mandoc_db, "rwc") == -1) {
+				say(tmp_mandoc_db, "&unveil");
 				goto out;
 			}
-			if (unveil(MANDOC_DB, "rwc") == -1) {
-				say(MANDOC_DB, "&unveil");
+			if (unveil(mandoc_db, "rwc") == -1) {
+				say(mandoc_db, "&unveil");
 				goto out;
 			}
 			if (unveil(NULL, NULL) == -1) {
@@ -484,7 +489,7 @@ mandocdb(int argc, char *argv[])
 		}
 
 		exitcode = (int)MANDOCLEVEL_OK;
-		dba = nodb ? dba_new(128) : dba_read(MANDOC_DB);
+		dba = nodb ? dba_new(128) : dba_read(mandoc_db);
 		if (dba != NULL) {
 			/*
 			 * The existing database is usable.  Process
@@ -498,7 +503,7 @@ mandocdb(int argc, char *argv[])
 		} else {
 			/* Database missing or corrupt. */
 			if (op != OP_UPDATE || errno != ENOENT)
-				say(MANDOC_DB, "%s: Automatically recreating"
+				say(mandoc_db, "%s: Automatically recreating"
 				    " from scratch", strerror(errno));
 			op = OP_DEFAULT;
 			if (treescan() == 0)
@@ -508,7 +513,7 @@ mandocdb(int argc, char *argv[])
 		if (op != OP_DELETE)
 			mpages_merge(dba, mp);
 		if (nodb == 0)
-			dbwrite(dba);
+			dbwrite(mandoc_db, tmp_mandoc_db, dba);
 		dba_free(dba);
 	} else {
 		/*
@@ -516,13 +521,15 @@ mandocdb(int argc, char *argv[])
 		 * If we don't, use man.conf(5).
 		 */
 		if (argc > 0) {
+			for (j = 0; j < conf.manpath.sz; j++)
+				free(conf.manpath.paths[j]);
+			free(conf.manpath.paths);
 			conf.manpath.paths = mandoc_reallocarray(NULL,
 			    argc, sizeof(char *));
 			conf.manpath.sz = (size_t)argc;
 			for (i = 0; i < argc; i++)
 				conf.manpath.paths[i] = mandoc_strdup(argv[i]);
-		} else
-			manconf_parse(&conf, path_arg, NULL, NULL);
+		}
 
 		if (conf.manpath.sz == 0) {
 			exitcode = (int)MANDOCLEVEL_BADARG;
@@ -532,6 +539,24 @@ mandocdb(int argc, char *argv[])
 #if HAVE_UNVEIL
 		if (manpath_unveil(&conf.manpath, 1) == -1)
 			goto out;
+
+		if (argc == 0 && unveil(conf.dbdir, "rwc") == -1) {
+			say(conf.dbdir, "&unveil");
+			goto out;
+		}
+
+		for (i = 0; i < argc; i++) {
+			mansearch_db_path(conf.dbdir, mandoc_db,
+			    tmp_mandoc_db, conf.manpath.paths[i]);
+			if (unveil(mandoc_db, "rwc") == -1) {
+				say(mandoc_db, "&unveil");
+				goto out;
+			}
+			if (unveil(tmp_mandoc_db, "rwc") == -1) {
+				say(mandoc_db, "&unveil");
+				goto out;
+			}
+		}
 #endif
 		if (nodb) {
 #if HAVE_PLEDGE
@@ -576,12 +601,14 @@ mandocdb(int argc, char *argv[])
 
 			if (set_basedir(conf.manpath.paths[j], argc > 0) == 0)
 				continue;
+			mansearch_db_path(conf.dbdir, mandoc_db,
+			    tmp_mandoc_db, conf.manpath.paths[j]);
 			if (treescan() == 0)
 				continue;
 			dba = dba_new(128);
 			mpages_merge(dba, mp);
 			if (nodb == 0)
-				dbwrite(dba);
+				dbwrite(mandoc_db, tmp_mandoc_db, dba);
 			dba_free(dba);
 
 			if (j + 1 < conf.manpath.sz) {
@@ -2283,7 +2310,7 @@ dbprune(struct dba *dba)
  * Write the database from memory to disk.
  */
 static void
-dbwrite(struct dba *dba)
+dbwrite(const char *mandoc_db, const char *tmp_mandoc_db, struct dba *dba)
 {
 	struct stat	 sb1, sb2;
 	char		 tfn[33], *cp1, *cp2;
@@ -2297,8 +2324,8 @@ dbwrite(struct dba *dba)
 
 	dba_array_start(dba->pages);
 	if (dba_array_next(dba->pages) == NULL) {
-		if (unlink(MANDOC_DB) == -1 && errno != ENOENT)
-			say(MANDOC_DB, "&unlink");
+		if (unlink(mandoc_db) == -1 && errno != ENOENT)
+			say(mandoc_db, "&unlink");
 		return;
 	}
 
@@ -2307,13 +2334,13 @@ dbwrite(struct dba *dba)
 	 * then atomically move it into place.
 	 */
 
-	if (dba_write(MANDOC_DB "~", dba) == -1) {
+	if (dba_write(tmp_mandoc_db, dba) == -1) {
 		exitcode = (int)MANDOCLEVEL_SYSERR;
-		say(MANDOC_DB "~", "&dba_write");
-	} else if (rename(MANDOC_DB "~", MANDOC_DB) == -1) {
+		say(tmp_mandoc_db, "&dba_write");
+	} else if (rename(tmp_mandoc_db, mandoc_db) == -1) {
 		exitcode = (int)MANDOCLEVEL_SYSERR;
-		say(MANDOC_DB, "&rename");
-		unlink(MANDOC_DB "~");
+		say(mandoc_db, "&rename");
+		unlink(tmp_mandoc_db);
 	} else
 		return;
 
@@ -2335,8 +2362,8 @@ dbwrite(struct dba *dba)
 		say(tfn, "&dba_write");
 		goto err;
 	}
-	if ((fd1 = open(MANDOC_DB, O_RDONLY)) == -1) {
-		say(MANDOC_DB, "&open");
+	if ((fd1 = open(mandoc_db, O_RDONLY)) == -1) {
+		say(mandoc_db, "&open");
 		goto err;
 	}
 	if ((fd2 = open(tfn, O_RDONLY)) == -1) {
@@ -2344,7 +2371,7 @@ dbwrite(struct dba *dba)
 		goto err;
 	}
 	if (fstat(fd1, &sb1) == -1) {
-		say(MANDOC_DB, "&fstat");
+		say(mandoc_db, "&fstat");
 		goto err;
 	}
 	if (fstat(fd2, &sb2) == -1) {
@@ -2355,7 +2382,7 @@ dbwrite(struct dba *dba)
 		goto err;
 	if ((cp1 = mmap(NULL, sb1.st_size, PROT_READ, MAP_PRIVATE,
 	    fd1, 0)) == MAP_FAILED) {
-		say(MANDOC_DB, "&mmap");
+		say(mandoc_db, "&mmap");
 		goto err;
 	}
 	if ((cp2 = mmap(NULL, sb2.st_size, PROT_READ, MAP_PRIVATE,
@@ -2370,7 +2397,7 @@ dbwrite(struct dba *dba)
 
 err:
 	exitcode = (int)MANDOCLEVEL_SYSERR;
-	say(MANDOC_DB, "Data changed, but cannot replace database");
+	say(mandoc_db, "Data changed, but cannot replace database");
 
 out:
 	if (cp1 != MAP_FAILED)
@@ -2471,6 +2498,10 @@ set_basedir(const char *targetdir, int report_baddir)
 }
 
 #ifdef READ_ALLOWED_PATH
+/*
+ * Check if the given path "candidate" has one of the READ_ALLOWED_PATH
+ * paths as its (case sensitive) prefix.  Return 1 if so, 0 if not.
+ */
 static int
 read_allowed(const char *candidate)
 {
@@ -2489,6 +2520,18 @@ read_allowed(const char *candidate)
 }
 #endif
 
+/*
+ * Print to stderr the given filename in "basedir" (if set, and if the
+ * filename isn't absolute) followed by an optional message in the given
+ * format string.  If the format string begins with '&' or is empty,
+ * output the errno string after it.
+ *
+ * For example:
+ *
+ *   "foo.bar", "&pledge" -> "basedir/foo.bar: pledge: [errno]
+ *   "foo.bar", "pledge" -> "basedir/foo.bar: pledge
+ *   "foo.bar" -> "basedir/foo.bar: [errno]
+ */
 static void
 say(const char *file, const char *format, ...)
 {

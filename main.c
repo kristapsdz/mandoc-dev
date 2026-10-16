@@ -98,7 +98,8 @@ static	void		  check_xr(struct manpaths *, int);
 static	void		  fs_append(char **, size_t, int,
 				size_t, const char *, enum form,
 				struct manpage **, size_t *);
-static	int		  fs_lookup(const struct manpaths *, size_t,
+static	int		  fs_lookup(const struct mansearch *,
+				const struct manpaths *, size_t,
 				const char *, const char *, const char *,
 				struct manpage **, size_t *);
 static	int		  fs_search(const struct mansearch *,
@@ -394,6 +395,7 @@ main(int argc, char *argv[])
 	manconf_parse(&conf, conf_file, defpaths, auxpaths);
 	if (mandoc_msg_getmin() < MANDOCERR_STYLE)
 		manpath_base(&conf.basepath);
+	search.mandocdb_dir = conf.dbdir;
 
 	/*
 	 * Figure out access to the pager executable first, before any
@@ -406,6 +408,18 @@ main(int argc, char *argv[])
 		return mandoc_msg_getrc();
 
 #if HAVE_UNVEIL
+	/*
+	 * If using dbdir for the location of mandoc.db, allow reading
+	 * from the directory containing the databases.
+	 */
+
+	if (conf.dbdir != NULL &&
+	    unveil(conf.dbdir, "r") == -1) {
+		mandoc_msg(MANDOCERR_UNVEIL, 0, 0, "%s: %s",
+		    conf.dbdir, strerror(errno));
+		return mandoc_msg_getrc();
+	}
+
 	/*
 	 * Restrict file system access.  If using mandoc.db(5),
 	 * allow reading from all user-specified manpaths.
@@ -839,10 +853,11 @@ fs_append(char **file, size_t filesz, int copy, size_t ipath,
 }
 
 static int
-fs_lookup(const struct manpaths *paths, size_t ipath,
-	const char *sec, const char *arch, const char *name,
-	struct manpage **res, size_t *ressz)
+fs_lookup(const struct mansearch *search, const struct manpaths *paths,
+    size_t ipath, const char *sec, const char *arch, const char *name,
+    struct manpage **res, size_t *ressz)
 {
+	char		 mandoc_db[PATH_MAX];
 	struct stat	 sb;
 	glob_t		 globinfo;
 	char		*file, *cp, secnum[2];
@@ -938,12 +953,12 @@ found:
 		fs_append(&file, 1, 0, ipath, sec, form, res, ressz);
 	globfree(&globinfo);
 
-	mandoc_asprintf(&file, "%s/%s", paths->paths[ipath], MANDOC_DB);
-	if (stat(file, &sb) != -1)
+	mansearch_db_path(search->mandocdb_dir, mandoc_db, NULL,
+	    paths->paths[ipath]);
+	if (stat(mandoc_db, &sb) != -1)
 		warnx("outdated %s lacks %s(%s) entry, run %s %s",
-		    MANDOC_DB, name, sec,
+		    mandoc_db, name, sec,
 		    BINM_MAKEWHATIS, paths->paths[ipath]);
-	free(file);
 	return 0;
 }
 
@@ -963,12 +978,12 @@ fs_search(const struct mansearch *cfg, const struct manpaths *paths,
 	*ressz = 0;
 	for (ipath = 0; ipath < paths->sz; ipath++) {
 		if (cfg->sec != NULL) {
-			if (fs_lookup(paths, ipath, cfg->sec, cfg->arch,
+			if (fs_lookup(cfg, paths, ipath, cfg->sec, cfg->arch,
 			    name, res, ressz) != -1 && cfg->firstmatch)
 				return 0;
 		} else {
 			for (isec = 0; isec < nsec; isec++)
-				if (fs_lookup(paths, ipath, sections[isec],
+				if (fs_lookup(cfg, paths, ipath, sections[isec],
 				    cfg->arch, name, res, ressz) != -1 &&
 				    cfg->firstmatch)
 					return 0;

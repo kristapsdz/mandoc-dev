@@ -35,9 +35,9 @@ struct	manoutput {
 	char	 *outfilename;
 	char	 *paper;
 	char	 *style;
-	char	 *colours;
-	char	 *colourmode;
-	char	 *encoding;
+	char	 *colours; /* semantic colour assignments */
+	char	 *colourmode; /* colour mode (ansi, ansi256, rgb) */
+	char	 *encoding; /* tty escape type (bs, none, ansi) */
 	char	 *tag;
 	char	 *tagfilename;
 	size_t	  indent;
@@ -52,6 +52,7 @@ struct	manoutput {
 };
 
 struct	manconf {
+	char	 		 *dbdir; /* directory of mandoc.db files */
 	struct manoutput	  output;
 	struct manpaths		  manpath;
 	struct manpaths		  basepath;

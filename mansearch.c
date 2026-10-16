@@ -86,6 +86,7 @@ mansearch(const struct mansearch *search,
 		int argc, char *argv[],
 		struct manpage **res, size_t *sz)
 {
+	char		 mandoc_db[PATH_MAX];
 	struct dbm_res	*rp;
 	struct expr	*e;
 	struct dbm_page	*page;
@@ -127,9 +128,14 @@ mansearch(const struct mansearch *search,
 			warn("%s", paths->paths[i]);
 			continue;
 		}
-		if (dbm_open(MANDOC_DB) == -1) {
-			if (errno != ENOENT)
+		mansearch_db_path(search->mandocdb_dir, mandoc_db,
+		    NULL, paths->paths[i]);
+		if (dbm_open(mandoc_db) == -1) {
+			if (errno != ENOENT &&
+			    search->mandocdb_dir == NULL)
 				warn("%s/%s", paths->paths[i], MANDOC_DB);
+			else if (errno != ENOENT)
+				warn("%s", mandoc_db);
 			continue;
 		}
 
@@ -819,3 +825,34 @@ exprfree(struct expr *e)
 		exprfree(e->child);
 	free(e);
 }
+
+/*
+ * Copy the mandoc.db name and temporary name into "out" and "tmp",
+ * respectively, which must be at least PATH_MAX length if not NULL.
+ * This is for the directory "dir".  If "prefix" is set, then the name
+ * will be a full path; otherwise, it's assumed to be rooted in "dir".
+ */
+void
+mansearch_db_path(const char *prefix, char *out, char *tmp,
+    const char *dir)
+{
+	const char	*ep = NULL;
+	uint32_t	 hash;
+
+	if (prefix == NULL) {
+		if (out != NULL)
+			strlcpy(out, MANDOC_DB, PATH_MAX);
+		if (tmp != NULL)
+			snprintf(tmp, PATH_MAX, "%s~", MANDOC_DB);
+		return;
+	}
+	
+	hash = ohash_interval(dir, &ep);
+	if (out != NULL)
+		snprintf(out, PATH_MAX, "%s/%s.%llu",
+		    prefix, MANDOC_DB, (long long unsigned)hash);
+	if (tmp != NULL)
+		snprintf(tmp, PATH_MAX, "%s/%s.%llu~",
+		    prefix, MANDOC_DB, (long long unsigned)hash);
+}
+

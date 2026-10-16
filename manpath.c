@@ -18,6 +18,7 @@
  */
 #include "config.h"
 
+#include <sys/ioctl.h> 
 #include <sys/types.h>
 #include <sys/stat.h>
 
@@ -36,6 +37,19 @@
 static	void	 manconf_file(struct manconf *, const char *, int);
 static	void	 manpath_add(struct manpaths *, const char *, char);
 static	void	 manpath_parseline(struct manpaths *, char *, char);
+
+enum  manconfttok {
+	MANCONF_TTOKEN_manpath,
+	MANCONF_TTOKEN_output,
+	MANCONF_TTOKEN_dbdir,
+	MANCONF_TTOKEN__MAX
+};
+
+static	const char *manconfttoks[MANCONF_TTOKEN__MAX] = {
+	"manpath",
+	"output",
+	"dbdir",
+};
 
 enum  manconftok {
 	/* Tokens requiring an argument. */
@@ -214,6 +228,8 @@ manconf_free(struct manconf *conf)
 	for (i = 0; i < conf->manpath.sz; i++)
 		free(conf->manpath.paths[i]);
 
+	free(conf->dbdir);
+
 	free(conf->manpath.paths);
 	free(conf->output.includes);
 	free(conf->output.man);
@@ -224,15 +240,67 @@ manconf_free(struct manconf *conf)
 	free(conf->output.encoding);
 }
 
+/*
+ * Convert the "dbdir" config value into a path by replacing all
+ * instances of $USER and $HOME with the user and home, respectively, if
+ * defined.
+ */
+static void
+manconf_dbdir(struct manconf *conf, const char *cp)
+{
+	const char	*user, *ncp, *str, *home;
+	char		*ocp;
+	size_t		 npos;
+
+	if (cp == NULL || *cp == '\0')
+		return;
+
+	if ((user = getenv("USER")) == NULL)
+		user = "";
+	if ((home = getenv("HOME")) == NULL)
+		home = "";
+
+	while ((ncp = strchr(cp, '$')) != NULL) {
+		str = "$";
+		npos = 1;
+		if (strncmp(ncp, "${HOME}", 7) == 0) {
+			str = home;
+			npos = 7;
+		} else if (strncmp(ncp, "$HOME", 5) == 0 &&
+		    (ncp[5] == '\0' || ncp[5] == '/')) {
+			str = home;
+			npos = 5;
+		} else if (strncmp(ncp, "${USER}", 7) == 0) {
+			str = user;
+			npos = 7;
+		} else if (strncmp(ncp, "$USER", 5) == 0 &&
+		    (ncp[5] == '\0' || ncp[5] == '/')) {
+			str = user;
+			npos = 5;
+		}
+		ocp = conf->dbdir;
+		mandoc_asprintf(&conf->dbdir, "%s%.*s%s",
+		    ocp == NULL ? "" : ocp,
+		    (int)(ncp - cp), cp, str);
+		free(ocp);
+		cp = ncp + npos;
+	}
+
+	ocp = conf->dbdir;
+	mandoc_asprintf(&conf->dbdir, "%s%s",
+	    ocp == NULL ? "" : ocp, cp);
+	free(ocp);
+}
+
 static void
 manconf_file(struct manconf *conf, const char *file, int use_path_from_file)
 {
-	const char *const toks[] = { "manpath", "output" };
 	char manpath_default[] = MANPATH_DEFAULT;
 
 	FILE		*stream;
 	char		*line, *cp, *ep;
-	size_t		 linesz, tok, toklen;
+	enum manconfttok tok;
+	size_t		 linesz, toklen;
 	ssize_t		 linelen;
 
 	if ((stream = fopen(file, "r")) == NULL)
@@ -251,11 +319,11 @@ manconf_file(struct manconf *conf, const char *file, int use_path_from_file)
 		if (cp == ep || *cp == '#')
 			continue;
 
-		for (tok = 0; tok < sizeof(toks)/sizeof(toks[0]); tok++) {
-			toklen = strlen(toks[tok]);
+		for (tok = 0; tok < MANCONF_TTOKEN__MAX; tok++) {
+			toklen = strlen(manconfttoks[tok]);
 			if (cp + toklen < ep &&
 			    isspace((unsigned char)cp[toklen]) &&
-			    strncmp(cp, toks[tok], toklen) == 0) {
+			    strncmp(cp, manconfttoks[tok], toklen) == 0) {
 				cp += toklen;
 				while (isspace((unsigned char)*cp))
 					cp++;
@@ -264,13 +332,18 @@ manconf_file(struct manconf *conf, const char *file, int use_path_from_file)
 		}
 
 		switch (tok) {
-		case 0:  /* manpath */
+		case MANCONF_TTOKEN_manpath:
 			if (use_path_from_file)
 				manpath_add(&conf->manpath, cp, '\0');
 			*manpath_default = '\0';
 			break;
-		case 1:  /* output */
+		case MANCONF_TTOKEN_output:
 			manconf_output(&conf->output, cp, 1);
+			break;
+		case MANCONF_TTOKEN_dbdir:
+			free(conf->dbdir);
+			conf->dbdir = NULL;
+			manconf_dbdir(conf, cp);
 			break;
 		default:
 			break;
