@@ -43,6 +43,7 @@
 .Op Fl C Ar file
 .Op Fl M Ar path
 .Op Fl m Ar path
+.Op Fl P Ar pager
 .Op Fl S Ar subsection
 .Op Oo Fl s Oc Ar section
 .Ar name ...
@@ -165,6 +166,11 @@ option, the
 environment variable, the
 .Xr man.conf 5
 file, or the default directories.
+.It Fl P Ar pager
+Override the pager set in
+.Ev MANPAGER
+or
+.Ev PAGER .
 .It Fl S Ar subsection
 Only show pages for the specified
 .Xr machine 1
@@ -480,3 +486,11 @@ option first appeared in
 .At III
 and was also added in
 .Ox 5.7 .
+The
+.Fl P
+option appeared in John Eaton's GPL
+.Nm .
+Before then, it was used in
+.Bx 4.2
+before being changed to
+.Fl M .

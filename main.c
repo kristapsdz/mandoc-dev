@@ -114,7 +114,7 @@ static	void		  process_onefile(struct mparse *, struct manpage *,
 				struct outstate *, struct manconf *, int);
 static	void		  run_pager(struct outstate *, char *);
 static	pid_t		  spawn_pager(struct outstate *, char *);
-static	int		  unveil_pager(struct outstate *);
+static	int		  unveil_pager(struct outstate *, const char *);
 static	void		  usage(enum argmode) __attribute__((__noreturn__));
 static	int		  woptions(char *, enum mandoc_os *, int *);
 
@@ -136,6 +136,7 @@ main(int argc, char *argv[])
 	const char	*conf_file;	/* -C: alternate config file. */
 	const char	*os_s;		/* -I: Operating system for display. */
 	const char	*progname, *sec, *ep;
+	const char	*defpager;	/* -P: pager */
 	char		*defpaths;	/* -M: override manpaths. */
 	char		*auxpaths;	/* -m: additional manpaths. */
 	char		*oarg;		/* -O: output option string. */
@@ -177,6 +178,7 @@ main(int argc, char *argv[])
 	memset(&conf, 0, sizeof(conf));
 	conf_file = NULL;
 	defpaths = auxpaths = NULL;
+	defpager = NULL;
 
 	memset(&search, 0, sizeof(struct mansearch));
 	search.outkey = "Nd";
@@ -210,7 +212,7 @@ main(int argc, char *argv[])
 	outmode = OUTMODE_DEF;
 
 	while ((c = getopt(argc, argv,
-	    "aC:cfhI:iK:klM:m:O:S:s:T:VW:w")) != -1) {
+	    "aC:cfhI:iK:klM:m:O:P:S:s:T:VW:w")) != -1) {
 		if (c == 'i' && search.argmode == ARG_EXPR) {
 			optind--;
 			break;
@@ -273,6 +275,9 @@ main(int argc, char *argv[])
 			break;
 		case 'O':
 			oarg = optarg;
+			break;
+		case 'P':
+			defpager = optarg;
 			break;
 		case 'S':
 			search.arch = optarg;
@@ -404,7 +409,7 @@ main(int argc, char *argv[])
 	if (outst.use_pager &&
 	    conf.output.outfilename == NULL &&
 	    conf.output.tagfilename == NULL &&
-	    unveil_pager(&outst) == -1)
+	    unveil_pager(&outst, defpager) == -1)
 		return mandoc_msg_getrc();
 
 #if HAVE_UNVEIL
@@ -1320,14 +1325,17 @@ woptions(char *arg, enum mandoc_os *os_e, int *wstop)
 }
 
 static int
-unveil_pager(struct outstate *outst)
+unveil_pager(struct outstate *outst, const char *defpager)
 {
 	const char	*cp, *pager;
 	char		*cmd, *dir, *path;
 	size_t		 len;
 	int		 i;
 
-	pager = getenv("MANPAGER");
+	/* The default pager (-P) overrides MANPAGER. */
+
+	pager = defpager != NULL ? defpager : getenv("MANPAGER");
+
 	if (pager == NULL || *pager == '\0')
 		pager = getenv("PAGER");
 	if (pager == NULL || *pager == '\0')
