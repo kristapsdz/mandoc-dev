@@ -327,9 +327,9 @@ mandocdb(int argc, char *argv[])
 
 #if HAVE_PLEDGE
 #if HAVE_UNVEIL
-	if (pledge("stdio rpath wpath cpath unveil", NULL) == -1) {
+	if (pledge("stdio rpath wpath cpath unveil tty", NULL) == -1) {
 #else
-	if (pledge("stdio rpath wpath cpath", NULL) == -1) {
+	if (pledge("stdio rpath wpath cpath tty", NULL) == -1) {
 #endif
 		warn("pledge");
 		return (int)MANDOCLEVEL_SYSERR;
@@ -476,7 +476,7 @@ mandocdb(int argc, char *argv[])
 			}
 #endif
 #if HAVE_PLEDGE
-			if (pledge("stdio rpath", NULL) == -1) {
+			if (pledge("stdio rpath tty", NULL) == -1) {
 				say("", "&pledge");
 				goto out;
 			}
@@ -560,7 +560,7 @@ mandocdb(int argc, char *argv[])
 #endif
 		if (nodb) {
 #if HAVE_PLEDGE
-			if (pledge("stdio rpath", NULL) == -1) {
+			if (pledge("stdio rpath tty", NULL) == -1) {
 				say("", "&pledge");
 				goto out;
 			}

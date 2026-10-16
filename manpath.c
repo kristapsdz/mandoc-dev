@@ -357,6 +357,79 @@ out:
 		manpath_parseline(&conf->manpath, manpath_default, '\0');
 }
 
+/*
+ * Compute the width from the provided configuration.  This is either a
+ * straight number (columns), a percentage (of the visible terminal
+ * width), or an inequality of the minimum and/or maximum.
+ */
+static int
+manconf_width(struct manoutput *conf, const char *cp)
+{
+	struct winsize	 ws; /* ioctl return */
+	const char	*errstr; /* return from strtonum */
+	size_t		 min, /* minimum read in */
+			 max, /* maximum read in */
+			 width, /* width of terminal */
+			 pct; /* percent read in */
+
+	/* If a straight number was given, use it directly. */
+
+	conf->width = strtonum(cp, 1, 1000, &errstr);
+	if (errstr == NULL)
+		return 0;
+
+	/* Try to get the terminal width, default to 72. */
+
+	width = 72;
+	if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &ws) != -1 &&
+	    ws.ws_col > 1)
+		width = ws.ws_col;
+
+	/*
+	 * Try to read inequalities that bound the space.
+	 * This won't work well if the string is malformatted (such as
+	 * 20<20asdf), but it works fine for normative input.
+	 */
+
+	if (sscanf(cp, "%zu<%zu%%<%zu", &min, &pct, &max) == 3) {
+		if (min < 1)
+			min = 1;
+		if (max < 1)
+			max = 1;
+		if (min > max) {
+			mandoc_msg(MANDOCERR_BADVAL_BAD, 0, 0,
+			    "-O width=%s min > max", cp);
+			return -1;
+		}
+		conf->width = width * (pct / 100.0);
+		if (conf->width < min)
+			conf->width = min;
+		else if (conf->width > max)
+			conf->width = max;
+	} else if (sscanf(cp, "%zu%%<%zu", &pct, &max) == 2) {
+		if (max < 1)
+			max = 1;
+		conf->width = width * (pct / 100.0);
+		if (conf->width > max)
+			conf->width = max;
+	} else if (sscanf(cp, "%zu<%zu%%", &min, &pct) == 2) {
+		if (min < 1)
+			min = 1;
+		conf->width = width * (pct / 100.0);
+		if (conf->width < min)
+			conf->width = min;
+	} else if (sscanf(cp, "%zu%%", &pct) == 1) {
+		conf->width = width * (pct / 100.0);
+	} else {
+		conf->width = 72;
+		mandoc_msg(MANDOCERR_BADVAL_BAD, 0, 0,
+		    "-O width=%s is invalid", cp);
+		return -1;
+	}
+
+	return 0;
+}
+
 int
 manconf_output(struct manoutput *conf, const char *cp, int fromfile)
 {
@@ -464,12 +537,7 @@ manconf_output(struct manoutput *conf, const char *cp, int fromfile)
 			mandoc_asprintf(&oldval, "%zu", conf->width);
 			break;
 		}
-		conf->width = strtonum(cp, 1, 1000, &errstr);
-		if (errstr == NULL)
-			return 0;
-		mandoc_msg(MANDOCERR_BADVAL_BAD, 0, 0,
-		    "-O width=%s is %s", cp, errstr);
-		return -1;
+		return manconf_width(conf, cp);
 	case MANCONF_TOKEN_outfilename:
 		if (conf->outfilename != NULL) {
 			oldval = mandoc_strdup(conf->outfilename);

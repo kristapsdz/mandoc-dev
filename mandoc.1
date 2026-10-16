@@ -373,13 +373,23 @@ This is useful for commands like
 to search for a keyword and jump right to its definition
 in the matching manual pages.
 .It Cm width Ns = Ns Ar width
-The output width is set to
+If a number, the output width is set to
 .Ar width
 instead of the default of 78.
 When output is to a pager on a terminal that is less than 79 columns
 wide, the default is reduced to one less than the terminal width.
 In any case, lines that are output in literal mode are never wrapped
 and may exceed the output width.
+.Pp
+This may also be an inequality expression
+.Li [min_width<]width%[<max_width] ,
+where
+.Li min_width
+is a minimum width in columns,
+.Li width%
+is a percentage of available columns, and
+.Li max_width
+is the maximum width in columns.
 .El
 .Ss HTML Output
 Output produced by
