@@ -327,8 +327,22 @@ pre_B(DECL_ARGS)
 static int
 pre_MR(DECL_ARGS)
 {
+	char	 url[PATH_MAX];
+
 	term_fontrepl(p, TERMFONT_NONE);
 	n = n->child;
+
+	if (n != NULL && n->next != NULL && n->next->string != NULL &&
+	    *n->next->string != '\0') {
+		snprintf(url, sizeof(url), "x-man-page://%s/%s",
+		    n->next->string, n->string);
+		p->url = url;
+	} else if (n != NULL) {
+		snprintf(url, sizeof(url), "x-man-page://%s",
+		    n->string);
+		p->url = url;
+	}
+
 	if (n != NULL) {
 		term_word(p, n->string);   /* name */
 		p->flags |= TERMP_NOSPACE;
@@ -344,6 +358,7 @@ pre_MR(DECL_ARGS)
 		p->flags |= TERMP_NOSPACE;
 		term_word(p, n->string);   /* suffix */
 	}
+	p->url = NULL;
 	return 0;
 }
 

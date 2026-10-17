@@ -1195,25 +1195,40 @@ termp_bl_post(DECL_ARGS)
 static int
 termp_xr_pre(DECL_ARGS)
 {
-	if (NULL == (n = n->child))
+	char	 url[PATH_MAX];
+
+	if ((n = n->child) == NULL)
 		return 0;
+
+	if (n->next != NULL && n->next->string != NULL &&
+	    *n->next->string != '\0')
+		snprintf(url, sizeof(url), "x-man-page://%s/%s",
+		    n->next->string, n->string);
+	else
+		snprintf(url, sizeof(url), "x-man-page://%s",
+		    n->string);
+
+	p->url = url;
 
 	assert(n->type == ROFFT_TEXT);
-	term_word(p, n->string);
+	term_word(p, n->string); /* name */
 
-	if (NULL == (n = n->next))
+	if ((n = n->next) == NULL) {
+		p->url = NULL;
 		return 0;
+	}
 
 	p->flags |= TERMP_NOSPACE;
 	term_word(p, "(");
 	p->flags |= TERMP_NOSPACE;
 
 	assert(n->type == ROFFT_TEXT);
-	term_word(p, n->string);
+	term_word(p, n->string); /* section */
 
 	p->flags |= TERMP_NOSPACE;
 	term_word(p, ")");
 
+	p->url = NULL;
 	return 0;
 }
 
