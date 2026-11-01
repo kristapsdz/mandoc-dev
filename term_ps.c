@@ -773,8 +773,8 @@ ps_closepage(struct termp *p)
 	 * for the page contents.
 	 */
 
-	assert(p->ps->psmarg && p->ps->psmarg[0]);
-	ps_printf(p, "%s", p->ps->psmarg);
+	if (p->ps->psmarg && p->ps->psmarg[0])
+		ps_printf(p, "%s", p->ps->psmarg);
 
 	if (TERMTYPE_PS != p->type) {
 		len = p->ps->pdfbytes - p->ps->pdflastpg;
@@ -901,20 +901,23 @@ ps_begin(struct termp *p)
 
 	ps_setfont(p, TERMFONT_NONE);
 
-	(*p->headf)(p, p->argf);
-	(*p->endline)(p, 0);
+	if (p->headf != NULL) {
+		(*p->headf)(p, p->argf);
+		(*p->endline)(p, 0);
+	}
 
 	p->ps->pscol = p->ps->left;
 	p->ps->psrow = p->ps->footer;
 
-	(*p->footf)(p, p->argf);
-	(*p->endline)(p, 0);
+	if (p->footf != NULL) {
+		(*p->footf)(p, p->argf);
+		(*p->endline)(p, 0);
+	}
 
 	p->ps->flags &= ~PS_MARGINS;
 
 	assert(p->ps->flags == 0);
-	assert(p->ps->psmarg);
-	assert(p->ps->psmarg[0] != '\0');
+	assert(p->ps->psmarg == 0 || p->ps->psmarg[0] != '\0');
 
 	/*
 	 * Print header and initialise page state.  Following this,
