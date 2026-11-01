@@ -39,9 +39,11 @@
 #include "out.h"
 #include "term.h"
 #include "tbl.h"
+#include "markdown.h"
 
 struct	md {
 	struct termp	 *ascii; /* passed-in utf8_alloc() */
+	struct markdownp  p;
 };
 
 struct	md_act {
@@ -54,13 +56,6 @@ struct	md_act {
 
 static	void	 md_nodelist(struct md *, struct roff_node *);
 static	void	 md_node(struct md *, struct roff_node *);
-static	const char *md_stack(char);
-static	void	 md_preword(void);
-static	void	 md_rawword(const char *);
-static	void	 md_word(const char *);
-static	void	 md_named(const char *);
-static	void	 md_char(unsigned char);
-static	void	 md_uri(const char *);
 
 static	int	 md_cond_head(struct md *, struct roff_node *);
 static	int	 md_cond_body(struct md *, struct roff_node *);
@@ -247,30 +242,6 @@ static	const struct md_act md_acts[MDOC_MAX - MDOC_Dd] = {
 };
 static const struct md_act *md_act(enum roff_tok);
 
-static	int	 outflags;
-#define	MD_spc		 (1 << 0)  /* Blank character before next word. */
-#define	MD_spc_force	 (1 << 1)  /* Even before trailing punctuation. */
-#define	MD_nonl		 (1 << 2)  /* Prevent linebreak in markdown code. */
-#define	MD_nl		 (1 << 3)  /* Break markdown code line. */
-#define	MD_br		 (1 << 4)  /* Insert an output line break. */
-#define	MD_sp		 (1 << 5)  /* Insert a paragraph break. */
-#define	MD_Sm		 (1 << 6)  /* Horizontal spacing mode. */
-#define	MD_Bk		 (1 << 7)  /* Word keep mode. */
-#define	MD_An_split	 (1 << 8)  /* Author mode is "split". */
-#define	MD_An_nosplit	 (1 << 9)  /* Author mode is "nosplit". */
-
-static	int	 escflags; /* Escape in generated markdown code: */
-#define	ESC_BOL	 (1 << 0)  /* "#*+-" near the beginning of a line. */
-#define	ESC_NUM	 (1 << 1)  /* "." after a leading number. */
-#define	ESC_HYP	 (1 << 2)  /* "(" immediately after "]". */
-#define	ESC_SQU	 (1 << 4)  /* "]" when "[" is open. */
-#define	ESC_FON	 (1 << 5)  /* "*" immediately after unrelated "*". */
-#define	ESC_EOL	 (1 << 6)  /* " " at the and of a line. */
-
-static	int	 code_blocks, quote_blocks, list_blocks;
-static	int	 outcount;
-
-
 static const struct md_act *
 md_act(enum roff_tok tok)
 {
@@ -287,38 +258,40 @@ markdown_mdoc(void *arg, const struct roff_meta *mdoc)
 
 	md.ascii = arg;
 
-	outflags = MD_Sm;
-	md_word(mdoc->title);
+	md.p.outflags = MD_Sm;
+	md_word(&md.p, mdoc->title);
 	if (mdoc->msec != NULL) {
-		outflags &= ~MD_spc;
-		md_word("(");
-		md_word(mdoc->msec);
-		md_word(")");
+		md.p.outflags &= ~MD_spc;
+		md_word(&md.p, "(");
+		md_word(&md.p, mdoc->msec);
+		md_word(&md.p, ")");
 	}
-	md_word("-");
-	md_word(mdoc->vol);
+	md_word(&md.p, "-");
+	md_word(&md.p, mdoc->vol);
 	if (mdoc->arch != NULL) {
-		md_word("(");
-		md_word(mdoc->arch);
-		md_word(")");
+		md_word(&md.p, "(");
+		md_word(&md.p, mdoc->arch);
+		md_word(&md.p, ")");
 	}
-	outflags |= MD_sp;
+	md.p.outflags |= MD_sp;
 
 	md_nodelist(&md, mdoc->first->child);
 
-	outflags |= MD_sp;
-	md_word(mdoc->os);
-	md_word("-");
-	md_word(mdoc->date);
-	md_word("-");
-	md_word(mdoc->title);
+	md.p.outflags |= MD_sp;
+	md_word(&md.p, mdoc->os);
+	md_word(&md.p, "-");
+	md_word(&md.p, mdoc->date);
+	md_word(&md.p, "-");
+	md_word(&md.p, mdoc->title);
 	if (mdoc->msec != NULL) {
-		outflags &= ~MD_spc;
-		md_word("(");
-		md_word(mdoc->msec);
-		md_word(")");
+		md.p.outflags &= ~MD_spc;
+		md_word(&md.p, "(");
+		md_word(&md.p, mdoc->msec);
+		md_word(&md.p, ")");
 	}
 	putchar('\n');
+
+	free(md.p.stack);
 }
 
 static void
@@ -339,12 +312,12 @@ md_node(struct md *md, struct roff_node *n)
 	if (n->type == ROFFT_COMMENT || n->flags & NODE_NOPRT)
 		return;
 
-	if (outflags & MD_nonl)
-		outflags &= ~(MD_nl | MD_sp);
-	else if (outflags & MD_spc &&
+	if (md->p.outflags & MD_nonl)
+		md->p.outflags &= ~(MD_nl | MD_sp);
+	else if (md->p.outflags & MD_spc &&
 	     n->flags & NODE_LINE &&
 	     !roff_node_transparent(n))
-		outflags |= MD_nl;
+		md->p.outflags |= MD_nl;
 
 	act = NULL;
 	cond = 0;
@@ -353,14 +326,14 @@ md_node(struct md *md, struct roff_node *n)
 
 	if (n->type == ROFFT_TEXT) {
 		if (n->flags & NODE_DELIMC)
-			outflags &= ~(MD_spc | MD_spc_force);
-		else if (outflags & MD_Sm)
-			outflags |= MD_spc_force;
-		md_word(n->string);
+			md->p.outflags &= ~(MD_spc | MD_spc_force);
+		else if (md->p.outflags & MD_Sm)
+			md->p.outflags |= MD_spc_force;
+		md_word(&md->p, n->string);
 		if (n->flags & NODE_DELIMO)
-			outflags &= ~(MD_spc | MD_spc_force);
-		else if (outflags & MD_Sm)
-			outflags |= MD_spc;
+			md->p.outflags &= ~(MD_spc | MD_spc_force);
+		else if (md->p.outflags & MD_Sm)
+			md->p.outflags |= MD_spc;
 	} else if (n->type == ROFFT_TBL) {
 		/*
 		 * If this is a table, use code blocks and shunt to the
@@ -370,8 +343,8 @@ md_node(struct md *md, struct roff_node *n)
 		 * breadth of tables that tbl(5) can represent.
 		 */
 		if (n->span->prev == NULL) {
-			outflags |=  MD_sp;
-			md_preword();
+			md->p.outflags |=  MD_sp;
+			md_preword(&md->p);
 			assert(md->ascii != NULL);
 			md->ascii->tcol->rmargin =
 			    md->ascii->maxrmargin =
@@ -395,8 +368,8 @@ md_node(struct md *md, struct roff_node *n)
 		md->ascii->tcol->rmargin =
 		    md->ascii->maxrmargin =
 		    md->ascii->defrmargin;
-		outflags |=  MD_sp;
-		md_preword();
+		md->p.outflags |=  MD_sp;
+		md_preword(&md->p);
 		puts("```");
 		term_eqn(md->ascii, n->eqn);
 		term_flushln(md->ascii);
@@ -434,376 +407,6 @@ md_node(struct md *md, struct roff_node *n)
 		n->body->flags |= NODE_ENDED;
 }
 
-static const char *
-md_stack(char c)
-{
-	static char	*stack;
-	static size_t	 sz;
-	static size_t	 cur;
-
-	switch (c) {
-	case '\0':
-		break;
-	case (char)-1:
-		assert(cur);
-		stack[--cur] = '\0';
-		break;
-	default:
-		if (cur + 1 >= sz) {
-			sz += 8;
-			stack = mandoc_realloc(stack, sz);
-		}
-		stack[cur] = c;
-		stack[++cur] = '\0';
-		break;
-	}
-	return stack == NULL ? "" : stack;
-}
-
-/*
- * Handle vertical and horizontal spacing.
- */
-static void
-md_preword(void)
-{
-	const char	*cp;
-
-	/*
-	 * If a list block is nested inside a code block or a blockquote,
-	 * blank lines for paragraph breaks no longer work; instead,
-	 * they terminate the list.  Work around this markdown issue
-	 * by using mere line breaks instead.
-	 */
-
-	if (list_blocks && outflags & MD_sp) {
-		outflags &= ~MD_sp;
-		outflags |= MD_br;
-	}
-
-	/*
-	 * End the old line if requested.
-	 * Escape whitespace at the end of the markdown line
-	 * such that it won't look like an output line break.
-	 */
-
-	if (outflags & MD_sp)
-		putchar('\n');
-	else if (outflags & MD_br) {
-		putchar(' ');
-		putchar(' ');
-	} else if (outflags & MD_nl && escflags & ESC_EOL)
-		md_named("zwnj");
-
-	/* Start a new line if necessary. */
-
-	if (outflags & (MD_nl | MD_br | MD_sp)) {
-		putchar('\n');
-		for (cp = md_stack('\0'); *cp != '\0'; cp++) {
-			putchar(*cp);
-			if (*cp == '>')
-				putchar(' ');
-		}
-		outflags &= ~(MD_nl | MD_br | MD_sp);
-		escflags = ESC_BOL;
-		outcount = 0;
-
-	/* Handle horizontal spacing. */
-
-	} else if (outflags & MD_spc) {
-		if (outflags & MD_Bk)
-			fputs("&nbsp;", stdout);
-		else
-			putchar(' ');
-		escflags &= ~ESC_FON;
-		outcount++;
-	}
-
-	outflags &= ~(MD_spc_force | MD_nonl);
-	if (outflags & MD_Sm)
-		outflags |= MD_spc;
-	else
-		outflags &= ~MD_spc;
-}
-
-/*
- * Print markdown syntax elements.
- * Can also be used for constant strings when neither escaping
- * nor delimiter handling is required.
- */
-static void
-md_rawword(const char *s)
-{
-	md_preword();
-
-	if (*s == '\0')
-		return;
-
-	if (escflags & ESC_FON) {
-		escflags &= ~ESC_FON;
-		if (*s == '*' && !code_blocks)
-			fputs("&zwnj;", stdout);
-	}
-
-	while (*s != '\0') {
-		switch(*s) {
-		case '*':
-			if (s[1] == '\0')
-				escflags |= ESC_FON;
-			break;
-		case '[':
-			escflags |= ESC_SQU;
-			break;
-		case ']':
-			escflags |= ESC_HYP;
-			escflags &= ~ESC_SQU;
-			break;
-		default:
-			break;
-		}
-		md_char(*s++);
-	}
-	if (s[-1] == ' ')
-		escflags |= ESC_EOL;
-	else
-		escflags &= ~ESC_EOL;
-}
-
-/*
- * Print text and mdoc(7) syntax elements.
- */
-static void
-md_word(const char *s)
-{
-	const char	*seq, *prevfont, *currfont, *nextfont;
-	char		 c;
-	int		 bs, sz, uc, breakline;
-
-	/* No spacing before closing delimiters. */
-	if (s[0] != '\0' && s[1] == '\0' &&
-	    strchr("!),.:;?]", s[0]) != NULL &&
-	    (outflags & MD_spc_force) == 0)
-		outflags &= ~MD_spc;
-
-	md_preword();
-
-	if (*s == '\0')
-		return;
-
-	/* No spacing after opening delimiters. */
-	if ((s[0] == '(' || s[0] == '[') && s[1] == '\0')
-		outflags &= ~MD_spc;
-
-	breakline = 0;
-	prevfont = currfont = "";
-	while ((c = *s++) != '\0') {
-		bs = 0;
-		switch(c) {
-		case ASCII_NBRSP:
-			if (code_blocks)
-				c = ' ';
-			else {
-				md_named("nbsp");
-				c = '\0';
-			}
-			break;
-		case ASCII_HYPH:
-			bs = escflags & ESC_BOL && !code_blocks;
-			c = '-';
-			break;
-		case ASCII_BREAK:
-			continue;
-		case '#':
-		case '+':
-		case '-':
-			bs = escflags & ESC_BOL && !code_blocks;
-			break;
-		case '(':
-			bs = escflags & ESC_HYP && !code_blocks;
-			break;
-		case ')':
-			bs = escflags & ESC_NUM && !code_blocks;
-			break;
-		case '*':
-		case '[':
-		case '_':
-		case '`':
-			bs = !code_blocks;
-			break;
-		case '.':
-			bs = escflags & ESC_NUM && !code_blocks;
-			break;
-		case '<':
-			if (code_blocks == 0) {
-				md_named("lt");
-				c = '\0';
-			}
-			break;
-		case '=':
-			if (escflags & ESC_BOL && !code_blocks) {
-				md_named("equals");
-				c = '\0';
-			}
-			break;
-		case '>':
-			if (code_blocks == 0) {
-				md_named("gt");
-				c = '\0';
-			}
-			break;
-		case '\\':
-			uc = 0;
-			nextfont = NULL;
-			switch (mandoc_escape(&s, &seq, &sz)) {
-			case ESCAPE_UNICODE:
-				uc = mchars_num2uc(seq + 1, sz - 1);
-				break;
-			case ESCAPE_NUMBERED:
-				uc = mchars_num2char(seq, sz);
-				break;
-			case ESCAPE_SPECIAL:
-				uc = mchars_spec2cp(seq, sz);
-				break;
-			case ESCAPE_UNDEF:
-				uc = *seq;
-				break;
-			case ESCAPE_DEVICE:
-				md_rawword("markdown");
-				continue;
-			case ESCAPE_FONTBOLD:
-			case ESCAPE_FONTCB:
-				nextfont = "**";
-				break;
-			case ESCAPE_FONTITALIC:
-			case ESCAPE_FONTCI:
-				nextfont = "*";
-				break;
-			case ESCAPE_FONTBI:
-				nextfont = "***";
-				break;
-			case ESCAPE_FONT:
-			case ESCAPE_FONTCR:
-			case ESCAPE_FONTROMAN:
-				nextfont = "";
-				break;
-			case ESCAPE_FONTPREV:
-				nextfont = prevfont;
-				break;
-			case ESCAPE_BREAK:
-				breakline = 1;
-				break;
-			case ESCAPE_NOSPACE:
-			case ESCAPE_SKIPCHAR:
-			case ESCAPE_OVERSTRIKE:
-				/* XXX not implemented */
-				/* FALLTHROUGH */
-			case ESCAPE_ERROR:
-			default:
-				break;
-			}
-			if (nextfont != NULL && !code_blocks) {
-				if (*currfont != '\0') {
-					outflags &= ~MD_spc;
-					md_rawword(currfont);
-				}
-				prevfont = currfont;
-				currfont = nextfont;
-				if (*currfont != '\0') {
-					outflags &= ~MD_spc;
-					md_rawword(currfont);
-				}
-			}
-			if (uc) {
-				if ((uc < 0x20 && uc != 0x09) ||
-				    (uc > 0x7E && uc < 0xA0))
-					uc = 0xFFFD;
-				/*
-				 * Code blocks have pre-formatted
-				 * content, so they can't have HTML
-				 * entities.  If wprintf() and similar
-				 * exist, write directly as UTF-8;
-				 * otherwise, fall back to an ASCII
-				 * encoding, if possible.
-				 */
-				if (code_blocks) {
-#if HAVE_WCHAR
-					wprintf(L"%lc", (wchar_t)uc);
-					outcount++;
-#else
-					seq = mchars_uc2str(uc);
-					fputs(seq, stdout);
-					outcount += strlen(seq);
-#endif /* !HAVE_WCHAR */
-				} else {
-					printf("&#%d;", uc);
-					outcount++;
-				}
-				escflags &= ~ESC_FON;
-			}
-			c = '\0';
-			break;
-		case ']':
-			bs = escflags & ESC_SQU && !code_blocks;
-			escflags |= ESC_HYP;
-			break;
-		default:
-			break;
-		}
-		if (bs)
-			putchar('\\');
-		md_char(c);
-		if (breakline &&
-		    (*s == '\0' || *s == ' ' || *s == ASCII_NBRSP)) {
-			printf("  \n");
-			breakline = 0;
-			while (*s == ' ' || *s == ASCII_NBRSP)
-				s++;
-		}
-	}
-	if (*currfont != '\0') {
-		outflags &= ~MD_spc;
-		md_rawword(currfont);
-	} else if (s[-2] == ' ')
-		escflags |= ESC_EOL;
-	else
-		escflags &= ~ESC_EOL;
-}
-
-/*
- * Print a single HTML named character reference.
- */
-static void
-md_named(const char *s)
-{
-	printf("&%s;", s);
-	escflags &= ~(ESC_FON | ESC_EOL);
-	outcount++;
-}
-
-/*
- * Print a single raw character and maintain certain escape flags.
- */
-static void
-md_char(unsigned char c)
-{
-	if (c != '\0') {
-		putchar(c);
-		if (c == '*')
-			escflags |= ESC_FON;
-		else
-			escflags &= ~ESC_FON;
-		outcount++;
-	}
-	if (c != ']')
-		escflags &= ~ESC_HYP;
-	if (c == ' ' || c == '\t' || c == '>')
-		return;
-	if (isdigit(c) == 0)
-		escflags &= ~ESC_NUM;
-	else if (escflags & ESC_BOL)
-		escflags |= ESC_NUM;
-	escflags &= ~ESC_BOL;
-}
-
 static int
 md_cond_head(struct md *md, struct roff_node *n)
 {
@@ -828,10 +431,10 @@ md_pre_raw(struct md *md, struct roff_node *n)
 	const char	*prefix;
 
 	if ((prefix = md_act(n->tok)->prefix) != NULL) {
-		md_rawword(prefix);
-		outflags &= ~MD_spc;
+		md_rawword(&md->p, prefix);
+		md->p.outflags &= ~MD_spc;
 		if (strchr(prefix, '`') != NULL)
-			code_blocks++;
+			md->p.code_blocks++;
 	}
 	return 1;
 }
@@ -842,10 +445,10 @@ md_post_raw(struct md *md, struct roff_node *n)
 	const char	*suffix;
 
 	if ((suffix = md_act(n->tok)->suffix) != NULL) {
-		outflags &= ~(MD_spc | MD_nl);
-		md_rawword(suffix);
+		md->p.outflags &= ~(MD_spc | MD_nl);
+		md_rawword(&md->p, suffix);
 		if (strchr(suffix, '`') != NULL)
-			code_blocks--;
+			md->p.code_blocks--;
 	}
 }
 
@@ -855,8 +458,8 @@ md_pre_word(struct md *md, struct roff_node *n)
 	const char	*prefix;
 
 	if ((prefix = md_act(n->tok)->prefix) != NULL) {
-		md_word(prefix);
-		outflags &= ~MD_spc;
+		md_word(&md->p, prefix);
+		md->p.outflags &= ~MD_spc;
 	}
 	return 1;
 }
@@ -867,8 +470,8 @@ md_post_word(struct md *md, struct roff_node *n)
 	const char	*suffix;
 
 	if ((suffix = md_act(n->tok)->suffix) != NULL) {
-		outflags &= ~(MD_spc | MD_nl);
-		md_word(suffix);
+		md->p.outflags &= ~(MD_spc | MD_nl);
+		md_word(&md->p, suffix);
 	}
 }
 
@@ -882,14 +485,14 @@ md_post_pc(struct md *md, struct roff_node *n)
 		return;
 
 	if ((nn = roff_node_next(n)) != NULL) {
-		md_word(",");
+		md_word(&md->p, ",");
 		if (nn->tok == n->tok &&
 		    (nn = roff_node_prev(n)) != NULL &&
 		    nn->tok == n->tok)
-			md_word("and");
+			md_word(&md->p, "and");
 	} else {
-		md_word(".");
-		outflags |= MD_nl;
+		md_word(&md->p, ".");
+		md->p.outflags |= MD_nl;
 	}
 }
 
@@ -912,7 +515,7 @@ md_pre_syn(struct md *md, struct roff_node *n)
 	    n->tok != MDOC_Ft &&
 	    n->tok != MDOC_Fo &&
 	    n->tok != MDOC_Fn) {
-		outflags |= MD_br;
+		md->p.outflags |= MD_br;
 		return;
 	}
 
@@ -922,16 +525,16 @@ md_pre_syn(struct md *md, struct roff_node *n)
 	case MDOC_Fo:
 	case MDOC_In:
 	case MDOC_Vt:
-		outflags |= MD_sp;
+		md->p.outflags |= MD_sp;
 		break;
 	case MDOC_Ft:
 		if (n->tok != MDOC_Fn && n->tok != MDOC_Fo) {
-			outflags |= MD_sp;
+			md->p.outflags |= MD_sp;
 			break;
 		}
 		/* FALLTHROUGH */
 	default:
-		outflags |= MD_br;
+		md->p.outflags |= MD_br;
 		break;
 	}
 }
@@ -941,19 +544,19 @@ md_pre_An(struct md *md, struct roff_node *n)
 {
 	switch (n->norm->An.auth) {
 	case AUTH_split:
-		outflags &= ~MD_An_nosplit;
-		outflags |= MD_An_split;
+		md->p.outflags &= ~MD_An_nosplit;
+		md->p.outflags |= MD_An_split;
 		return 0;
 	case AUTH_nosplit:
-		outflags &= ~MD_An_split;
-		outflags |= MD_An_nosplit;
+		md->p.outflags &= ~MD_An_split;
+		md->p.outflags |= MD_An_nosplit;
 		return 0;
 	default:
-		if (outflags & MD_An_split)
-			outflags |= MD_br;
+		if (md->p.outflags & MD_An_split)
+			md->p.outflags |= MD_br;
 		else if (n->sec == SEC_AUTHORS &&
-		    ! (outflags & MD_An_nosplit))
-			outflags |= MD_An_split;
+		    ! (md->p.outflags & MD_An_nosplit))
+			md->p.outflags |= MD_An_split;
 		return 1;
 	}
 }
@@ -961,9 +564,9 @@ md_pre_An(struct md *md, struct roff_node *n)
 static int
 md_pre_Ap(struct md *md, struct roff_node *n)
 {
-	outflags &= ~MD_spc;
-	md_word("'");
-	outflags &= ~MD_spc;
+	md->p.outflags &= ~MD_spc;
+	md_word(&md->p, "'");
+	md->p.outflags &= ~MD_spc;
 	return 0;
 }
 
@@ -986,7 +589,7 @@ md_pre_Bk(struct md *md, struct roff_node *n)
 	case ROFFT_BLOCK:
 		return 1;
 	case ROFFT_BODY:
-		outflags |= MD_Bk;
+		md->p.outflags |= MD_Bk;
 		return 1;
 	default:
 		return 0;
@@ -997,7 +600,7 @@ static void
 md_post_Bk(struct md *md, struct roff_node *n)
 {
 	if (n->type == ROFFT_BODY)
-		outflags &= ~MD_Bk;
+		md->p.outflags &= ~MD_Bk;
 }
 
 static int
@@ -1006,7 +609,7 @@ md_pre_Bl(struct md *md, struct roff_node *n)
 	n->norm->Bl.count = 0;
 	if (n->norm->Bl.type == LIST_column)
 		md_pre_Dl(md, n);
-	outflags |= MD_sp;
+	md->p.outflags |= MD_sp;
 	return 1;
 }
 
@@ -1016,7 +619,7 @@ md_post_Bl(struct md *md, struct roff_node *n)
 	n->norm->Bl.count = 0;
 	if (n->norm->Bl.type == LIST_column)
 		md_post_D1(md, n);
-	outflags |= MD_sp;
+	md->p.outflags |= MD_sp;
 }
 
 static int
@@ -1026,26 +629,26 @@ md_pre_D1(struct md *md, struct roff_node *n)
 	 * Markdown blockquote syntax does not work inside code blocks.
 	 * The best we can do is fall back to another nested code block.
 	 */
-	if (code_blocks) {
-		md_stack('\t');
-		code_blocks++;
+	if (md->p.code_blocks) {
+		md_stack(&md->p, '\t');
+		md->p.code_blocks++;
 	} else {
-		md_stack('>');
-		quote_blocks++;
+		md_stack(&md->p, '>');
+		md->p.quote_blocks++;
 	}
-	outflags |= MD_sp;
+	md->p.outflags |= MD_sp;
 	return 1;
 }
 
 static void
 md_post_D1(struct md *md, struct roff_node *n)
 {
-	md_stack((char)-1);
-	if (code_blocks)
-		code_blocks--;
+	md_stack(&md->p, (char)-1);
+	if (md->p.code_blocks)
+		md->p.code_blocks--;
 	else
-		quote_blocks--;
-	outflags |= MD_sp;
+		md->p.quote_blocks--;
+	md->p.outflags |= MD_sp;
 }
 
 static int
@@ -1055,14 +658,14 @@ md_pre_Dl(struct md *md, struct roff_node *n)
 	 * Markdown code block syntax does not work inside blockquotes.
 	 * The best we can do is fall back to another nested blockquote.
 	 */
-	if (quote_blocks) {
-		md_stack('>');
-		quote_blocks++;
+	if (md->p.quote_blocks) {
+		md_stack(&md->p, '>');
+		md->p.quote_blocks++;
 	} else {
-		md_stack('\t');
-		code_blocks++;
+		md_stack(&md->p, '\t');
+		md->p.code_blocks++;
 	}
-	outflags |= MD_sp;
+	md->p.outflags |= MD_sp;
 	return 1;
 }
 
@@ -1073,8 +676,8 @@ md_pre_En(struct md *md, struct roff_node *n)
 	    n->norm->Es->child == NULL)
 		return 1;
 
-	md_word(n->norm->Es->child->string);
-	outflags &= ~MD_spc;
+	md_word(&md->p, n->norm->Es->child->string);
+	md->p.outflags &= ~MD_spc;
 	return 1;
 }
 
@@ -1086,8 +689,8 @@ md_post_En(struct md *md, struct roff_node *n)
 	    n->norm->Es->child->next == NULL)
 		return;
 
-	outflags &= ~MD_spc;
-	md_word(n->norm->Es->child->next->string);
+	md->p.outflags &= ~MD_spc;
+	md_word(&md->p, n->norm->Es->child->next->string);
 }
 
 static int
@@ -1097,11 +700,11 @@ md_pre_Eo(struct md *md, struct roff_node *n)
 	    n->parent->head->child == NULL &&
 	    n->child != NULL &&
 	    n->child->end != ENDBODY_NOT)
-		md_preword();
+		md_preword(&md->p);
 	else if (n->end != ENDBODY_NOT ? n->child != NULL :
 	    n->parent->head->child != NULL && (n->child != NULL ||
 	    (n->parent->tail != NULL && n->parent->tail->child != NULL)))
-		outflags &= ~(MD_spc | MD_nl);
+		md->p.outflags &= ~(MD_spc | MD_nl);
 	return 1;
 }
 
@@ -1109,7 +712,7 @@ static void
 md_post_Eo(struct md *md, struct roff_node *n)
 {
 	if (n->end != ENDBODY_NOT) {
-		outflags |= MD_spc;
+		md->p.outflags |= MD_spc;
 		return;
 	}
 
@@ -1117,9 +720,9 @@ md_post_Eo(struct md *md, struct roff_node *n)
 		return;
 
 	if (n->parent->tail != NULL && n->parent->tail->child != NULL)
-		outflags &= ~MD_spc;
+		md->p.outflags &= ~MD_spc;
         else
-		outflags |= MD_spc;
+		md->p.outflags |= MD_spc;
 }
 
 static int
@@ -1133,13 +736,13 @@ md_pre_Fa(struct md *md, struct roff_node *n)
 		n = n->child;
 
 	while (n != NULL) {
-		md_rawword("*");
-		outflags &= ~MD_spc;
+		md_rawword(&md->p, "*");
+		md->p.outflags &= ~MD_spc;
 		md_node(md, n);
-		outflags &= ~MD_spc;
-		md_rawword("*");
+		md->p.outflags &= ~MD_spc;
+		md_rawword(&md->p, "*");
 		if ((n = n->next) != NULL)
-			md_word(",");
+			md_word(&md->p, ",");
 	}
 	return 0;
 }
@@ -1150,7 +753,7 @@ md_post_Fa(struct md *md, struct roff_node *n)
 	struct roff_node *nn;
 
 	if ((nn = roff_node_next(n)) != NULL && nn->tok == MDOC_Fa)
-		md_word(",");
+		md_word(&md->p, ",");
 }
 
 static int
@@ -1165,7 +768,7 @@ static void
 md_post_Fd(struct md *md, struct roff_node *n)
 {
 	md_post_raw(md, n);
-	outflags |= MD_br;
+	md->p.outflags |= MD_br;
 }
 
 static void
@@ -1176,7 +779,7 @@ md_post_Fl(struct md *md, struct roff_node *n)
 	md_post_raw(md, n);
 	if (n->child == NULL && (nn = roff_node_next(n)) != NULL &&
 	    nn->type != ROFFT_TEXT && (nn->flags & NODE_LINE) == 0)
-		outflags &= ~MD_spc;
+		md->p.outflags &= ~MD_spc;
 }
 
 static int
@@ -1187,13 +790,13 @@ md_pre_Fn(struct md *md, struct roff_node *n)
 	if ((n = n->child) == NULL)
 		return 0;
 
-	md_rawword("**");
-	outflags &= ~MD_spc;
+	md_rawword(&md->p, "**");
+	md->p.outflags &= ~MD_spc;
 	md_node(md, n);
-	outflags &= ~MD_spc;
-	md_rawword("**");
-	outflags &= ~MD_spc;
-	md_word("(");
+	md->p.outflags &= ~MD_spc;
+	md_rawword(&md->p, "**");
+	md->p.outflags &= ~MD_spc;
+	md_word(&md->p, "(");
 
 	if ((n = n->next) != NULL)
 		md_pre_Fa(md, n);
@@ -1203,10 +806,10 @@ md_pre_Fn(struct md *md, struct roff_node *n)
 static void
 md_post_Fn(struct md *md, struct roff_node *n)
 {
-	md_word(")");
+	md_word(&md->p, ")");
 	if (n->flags & NODE_SYNPRETTY) {
-		md_word(";");
-		outflags |= MD_sp;
+		md_word(&md->p, ";");
+		md->p.outflags |= MD_sp;
 	}
 }
 
@@ -1223,8 +826,8 @@ md_pre_Fo(struct md *md, struct roff_node *n)
 		md_pre_raw(md, n);
 		break;
 	case ROFFT_BODY:
-		outflags &= ~(MD_spc | MD_nl);
-		md_word("(");
+		md->p.outflags &= ~(MD_spc | MD_nl);
+		md_word(&md->p, "(");
 		break;
 	default:
 		break;
@@ -1253,15 +856,15 @@ md_pre_In(struct md *md, struct roff_node *n)
 {
 	if (n->flags & NODE_SYNPRETTY) {
 		md_pre_syn(md, n);
-		md_rawword("**");
-		outflags &= ~MD_spc;
-		md_word("#include <");
+		md_rawword(&md->p, "**");
+		md->p.outflags &= ~MD_spc;
+		md_word(&md->p, "#include <");
 	} else {
-		md_word("<");
-		outflags &= ~MD_spc;
-		md_rawword("*");
+		md_word(&md->p, "<");
+		md->p.outflags &= ~MD_spc;
+		md_rawword(&md->p, "*");
 	}
-	outflags &= ~MD_spc;
+	md->p.outflags &= ~MD_spc;
 	return 1;
 }
 
@@ -1269,12 +872,12 @@ static void
 md_post_In(struct md *md, struct roff_node *n)
 {
 	if (n->flags & NODE_SYNPRETTY) {
-		outflags &= ~MD_spc;
-		md_rawword(">**");
-		outflags |= MD_nl;
+		md->p.outflags &= ~MD_spc;
+		md_rawword(&md->p, ">**");
+		md->p.outflags |= MD_nl;
 	} else {
-		outflags &= ~MD_spc;
-		md_rawword("*>");
+		md->p.outflags &= ~MD_spc;
+		md_rawword(&md->p, "*>");
 	}
 }
 
@@ -1291,55 +894,55 @@ md_pre_It(struct md *md, struct roff_node *n)
 		bln = n->parent->parent;
 		if (bln->norm->Bl.comp == 0 &&
 		    bln->norm->Bl.type != LIST_column)
-			outflags |= MD_sp;
-		outflags |= MD_nl;
+			md->p.outflags |= MD_sp;
+		md->p.outflags |= MD_nl;
 
 		switch (bln->norm->Bl.type) {
 		case LIST_item:
-			outflags |= MD_br;
+			md->p.outflags |= MD_br;
 			return 0;
 		case LIST_inset:
 		case LIST_diag:
 		case LIST_ohang:
-			outflags |= MD_br;
+			md->p.outflags |= MD_br;
 			return 1;
 		case LIST_tag:
 		case LIST_hang:
-			outflags |= MD_sp;
+			md->p.outflags |= MD_sp;
 			return 1;
 		case LIST_bullet:
-			md_rawword("*\t");
+			md_rawword(&md->p, "*\t");
 			break;
 		case LIST_dash:
 		case LIST_hyphen:
-			md_rawword("-\t");
+			md_rawword(&md->p, "-\t");
 			break;
 		case LIST_enum:
-			md_preword();
+			md_preword(&md->p);
 			if (bln->norm->Bl.count < 99)
 				bln->norm->Bl.count++;
 			printf("%d.\t", bln->norm->Bl.count);
-			escflags &= ~ESC_FON;
+			md->p.escflags &= ~ESC_FON;
 			break;
 		case LIST_column:
-			outflags |= MD_br;
+			md->p.outflags |= MD_br;
 			return 0;
 		default:
 			return 0;
 		}
-		outflags &= ~MD_spc;
-		outflags |= MD_nonl;
-		outcount = 0;
-		md_stack('\t');
-		if (code_blocks || quote_blocks)
-			list_blocks++;
+		md->p.outflags &= ~MD_spc;
+		md->p.outflags |= MD_nonl;
+		md->p.outcount = 0;
+		md_stack(&md->p, '\t');
+		if (md->p.code_blocks || md->p.quote_blocks)
+			md->p.list_blocks++;
 		return 0;
 
 	case ROFFT_BODY:
 		bln = n->parent->parent;
 		switch (bln->norm->Bl.type) {
 		case LIST_ohang:
-			outflags |= MD_br;
+			md->p.outflags |= MD_br;
 			break;
 		case LIST_tag:
 		case LIST_hang:
@@ -1370,9 +973,9 @@ md_post_It(struct md *md, struct roff_node *n)
 	case LIST_dash:
 	case LIST_hyphen:
 	case LIST_enum:
-		md_stack((char)-1);
-		if (code_blocks || quote_blocks)
-			list_blocks--;
+		md_stack(&md->p, (char)-1);
+		if (md->p.code_blocks || md->p.quote_blocks)
+			md->p.list_blocks--;
 		break;
 	case LIST_tag:
 	case LIST_hang:
@@ -1396,16 +999,16 @@ md_post_It(struct md *md, struct roff_node *n)
 		 */
 
 		nc = bln->norm->Bl.ncols;
-		i = i < nc ? strlen(bln->norm->Bl.cols[i]) - outcount +
+		i = i < nc ? strlen(bln->norm->Bl.cols[i]) - md->p.outcount +
 		    (nc < 5 ? 4 : nc == 5 ? 3 : 1) : 1;
 		if (i < 1)
 			i = 1;
 		while (i-- > 0)
 			putchar(' ');
 
-		outflags &= ~MD_spc;
-		escflags &= ~ESC_FON;
-		outcount = 0;
+		md->p.outflags &= ~MD_spc;
+		md->p.escflags &= ~ESC_FON;
+		md->p.outcount = 0;
 		break;
 
 	default:
@@ -1417,22 +1020,7 @@ static void
 md_post_Lb(struct md *md, struct roff_node *n)
 {
 	if (n->sec == SEC_LIBRARY)
-		outflags |= MD_br;
-}
-
-static void
-md_uri(const char *s)
-{
-	while (*s != '\0') {
-		if (strchr("%()<>", *s) != NULL) {
-			printf("%%%2.2hhX", *s);
-			outcount += 3;
-		} else {
-			putchar(*s);
-			outcount++;
-		}
-		s++;
-	}
+		md->p.outflags |= MD_br;
 }
 
 static int
@@ -1453,23 +1041,23 @@ md_pre_Lk(struct md *md, struct roff_node *n)
 	descr = link->next;
 	if (descr == punct)
 		descr = link;  /* no text */
-	md_rawword("[");
-	outflags &= ~MD_spc;
+	md_rawword(&md->p, "[");
+	md->p.outflags &= ~MD_spc;
 	do {
-		md_word(descr->string);
+		md_word(&md->p, descr->string);
 		descr = descr->next;
 	} while (descr != punct);
-	outflags &= ~MD_spc;
+	md->p.outflags &= ~MD_spc;
 
 	/* Link target. */
-	md_rawword("](");
-	md_uri(link->string);
-	outflags &= ~MD_spc;
-	md_rawword(")");
+	md_rawword(&md->p, "](");
+	md_uri(&md->p, link->string);
+	md->p.outflags &= ~MD_spc;
+	md_rawword(&md->p, ")");
 
 	/* Trailing punctuation. */
 	while (punct != NULL) {
-		md_word(punct->string);
+		md_word(&md->p, punct->string);
 		punct = punct->next;
 	}
 	return 0;
@@ -1480,30 +1068,30 @@ md_pre_Mt(struct md *md, struct roff_node *n)
 {
 	const struct roff_node *nch;
 
-	md_rawword("[");
-	outflags &= ~MD_spc;
+	md_rawword(&md->p, "[");
+	md->p.outflags &= ~MD_spc;
 	for (nch = n->child; nch != NULL; nch = nch->next)
-		md_word(nch->string);
-	outflags &= ~MD_spc;
-	md_rawword("](mailto:");
+		md_word(&md->p, nch->string);
+	md->p.outflags &= ~MD_spc;
+	md_rawword(&md->p, "](mailto:");
 	for (nch = n->child; nch != NULL; nch = nch->next) {
-		md_uri(nch->string);
+		md_uri(&md->p, nch->string);
 		if (nch->next != NULL) {
 			putchar(' ');
-			outcount++;
+			md->p.outcount++;
 		}
 	}
-	outflags &= ~MD_spc;
-	md_rawword(")");
+	md->p.outflags &= ~MD_spc;
+	md_rawword(&md->p, ")");
 	return 0;
 }
 
 static int
 md_pre_Nd(struct md *md, struct roff_node *n)
 {
-	outflags &= ~MD_nl;
-	outflags |= MD_spc;
-	md_word("-");
+	md->p.outflags &= ~MD_nl;
+	md->p.outflags |= MD_spc;
+	md_word(&md->p, "-");
 	return 1;
 }
 
@@ -1512,7 +1100,7 @@ md_pre_Nm(struct md *md, struct roff_node *n)
 {
 	switch (n->type) {
 	case ROFFT_BLOCK:
-		outflags |= MD_Bk;
+		md->p.outflags |= MD_Bk;
 		md_pre_syn(md, n);
 		break;
 	case ROFFT_HEAD:
@@ -1530,7 +1118,7 @@ md_post_Nm(struct md *md, struct roff_node *n)
 {
 	switch (n->type) {
 	case ROFFT_BLOCK:
-		outflags &= ~MD_Bk;
+		md->p.outflags &= ~MD_Bk;
 		break;
 	case ROFFT_HEAD:
 	case ROFFT_ELEM:
@@ -1544,14 +1132,14 @@ md_post_Nm(struct md *md, struct roff_node *n)
 static int
 md_pre_No(struct md *md, struct roff_node *n)
 {
-	outflags |= MD_spc_force;
+	md->p.outflags |= MD_spc_force;
 	return 1;
 }
 
 static int
 md_pre_Ns(struct md *md, struct roff_node *n)
 {
-	outflags &= ~MD_spc;
+	md->p.outflags &= ~MD_spc;
 	return 0;
 }
 
@@ -1559,13 +1147,13 @@ static void
 md_post_Pf(struct md *md, struct roff_node *n)
 {
 	if (n->next != NULL && (n->next->flags & NODE_LINE) == 0)
-		outflags &= ~MD_spc;
+		md->p.outflags &= ~MD_spc;
 }
 
 static int
 md_pre_Pp(struct md *md, struct roff_node *n)
 {
-	outflags |= MD_sp;
+	md->p.outflags |= MD_sp;
 	return 0;
 }
 
@@ -1573,7 +1161,7 @@ static int
 md_pre_Rs(struct md *md, struct roff_node *n)
 {
 	if (n->sec == SEC_SEE_ALSO)
-		outflags |= MD_sp;
+		md->p.outflags |= MD_sp;
 	return 1;
 }
 
@@ -1583,14 +1171,14 @@ md_pre_Sh(struct md *md, struct roff_node *n)
 	switch (n->type) {
 	case ROFFT_BLOCK:
 		if (n->sec == SEC_AUTHORS)
-			outflags &= ~(MD_An_split | MD_An_nosplit);
+			md->p.outflags &= ~(MD_An_split | MD_An_nosplit);
 		break;
 	case ROFFT_HEAD:
-		outflags |= MD_sp;
-		md_rawword(n->tok == MDOC_Sh ? "#" : "##");
+		md->p.outflags |= MD_sp;
+		md_rawword(&md->p, n->tok == MDOC_Sh ? "#" : "##");
 		break;
 	case ROFFT_BODY:
-		outflags |= MD_sp;
+		md->p.outflags |= MD_sp;
 		break;
 	default:
 		break;
@@ -1602,14 +1190,14 @@ static int
 md_pre_Sm(struct md *md, struct roff_node *n)
 {
 	if (n->child == NULL)
-		outflags ^= MD_Sm;
+		md->p.outflags ^= MD_Sm;
 	else if (strcmp("on", n->child->string) == 0)
-		outflags |= MD_Sm;
+		md->p.outflags |= MD_Sm;
 	else
-		outflags &= ~MD_Sm;
+		md->p.outflags &= ~MD_Sm;
 
-	if (outflags & MD_Sm)
-		outflags |= MD_spc;
+	if (md->p.outflags & MD_Sm)
+		md->p.outflags |= MD_spc;
 
 	return 0;
 }
@@ -1653,10 +1241,10 @@ md_pre_Xr(struct md *md, struct roff_node *n)
 	n = n->next;
 	if (n == NULL)
 		return 0;
-	outflags &= ~MD_spc;
-	md_word("(");
+	md->p.outflags &= ~MD_spc;
+	md_word(&md->p, "(");
 	md_node(md, n);
-	md_word(")");
+	md_word(&md->p, ")");
 	return 0;
 }
 
@@ -1675,15 +1263,15 @@ md_pre__R(struct md *md, struct roff_node *n)
 	if (*cp != '\0')
 		return 1;
 
-	md_rawword("[RFC ");
-	outflags &= ~MD_spc;
-	md_rawword(arg);
-	outflags &= ~MD_spc;
-	md_rawword("](http://www.rfc-editor.org/rfc/rfc");
-	outflags &= ~MD_spc;
-	md_rawword(arg);
-	outflags &= ~MD_spc;
-	md_rawword(".html)");
+	md_rawword(&md->p, "[RFC ");
+	md->p.outflags &= ~MD_spc;
+	md_rawword(&md->p, arg);
+	md->p.outflags &= ~MD_spc;
+	md_rawword(&md->p, "](http://www.rfc-editor.org/rfc/rfc");
+	md->p.outflags &= ~MD_spc;
+	md_rawword(&md->p, arg);
+	md->p.outflags &= ~MD_spc;
+	md_rawword(&md->p, ".html)");
 	return 0;
 }
 
@@ -1691,27 +1279,27 @@ static int
 md_pre__T(struct md *md, struct roff_node *n)
 {
 	if (n->parent->tok == MDOC_Rs && n->parent->norm->Rs.quote_T)
-		md_word("\"");
+		md_word(&md->p, "\"");
 	else
-		md_rawword("*");
-	outflags &= ~MD_spc;
+		md_rawword(&md->p, "*");
+	md->p.outflags &= ~MD_spc;
 	return 1;
 }
 
 static void
 md_post__T(struct md *md, struct roff_node *n)
 {
-	outflags &= ~MD_spc;
+	md->p.outflags &= ~MD_spc;
 	if (n->parent->tok == MDOC_Rs && n->parent->norm->Rs.quote_T)
-		md_word("\"");
+		md_word(&md->p, "\"");
 	else
-		md_rawword("*");
+		md_rawword(&md->p, "*");
 	md_post_pc(md, n);
 }
 
 static int
 md_pre_br(struct md *md, struct roff_node *n)
 {
-	outflags |= MD_br;
+	md->p.outflags |= MD_br;
 	return 0;
 }

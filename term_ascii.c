@@ -579,13 +579,15 @@ ascii_letter(struct termp *p, uint32_t arg)
 static void
 ascii_begin(struct termp *p)
 {
-	(*p->headf)(p, p->argf);
+	if (p->headf != NULL)
+		(*p->headf)(p, p->argf);
 }
 
 static void
 ascii_end(struct termp *p)
 {
-	(*p->footf)(p, p->argf);
+	if (p->footf != NULL)
+		(*p->footf)(p, p->argf);
 }
 
 /*

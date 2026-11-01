@@ -60,11 +60,11 @@
 #include "mansearch.h"
 
 enum	outmode {
-	OUTMODE_DEF = 0,
-	OUTMODE_FLN,
-	OUTMODE_LST,
-	OUTMODE_ALL,
-	OUTMODE_ONE
+	OUTMODE_DEF = 0, /* transitional before below... */
+	OUTMODE_FLN, /* man -w */
+	OUTMODE_LST, /* apropos, whatis */
+	OUTMODE_ALL, /* man -a, -h, -l */
+	OUTMODE_ONE /* man, help */
 };
 
 enum	outt {
@@ -107,6 +107,7 @@ static	int		  fs_search(const struct mansearch *,
 				struct manpage **, size_t *);
 static	void		  glob_esc(char **, const char *, const char *);
 static	void		  outdata_alloc(struct outstate *, struct manoutput *);
+static	void		  outdata_free(struct outstate *);
 static	void		  parse(struct mparse *, int, const char *,
 				struct outstate *, struct manconf *, int);
 static	void		  passthrough(int, int);
@@ -693,10 +694,31 @@ main(int argc, char *argv[])
 			puts(res[i].file);
 		goto out;
 	case OUTMODE_LST:
-		for (i = 0; i < ressz; i++)
-			printf("%s - %s\n", res[i].names,
-			    res[i].output == NULL ? "" :
-			    res[i].output);
+		mchars_alloc();
+		outdata_alloc(&outst, &conf.output);
+		switch (outst.outtype) {
+		case OUTT_UTF8:
+		case OUTT_LOCALE:
+		case OUTT_ASCII:
+		case OUTT_PDF:
+		case OUTT_PS:
+			terminal_apropos(outst.outdata, res, ressz,
+			    &conf.manpath);
+			break;
+		case OUTT_MARKDOWN:
+			markdown_apropos(outst.outdata, res, ressz,
+			    &conf.manpath);
+			break;
+		case OUTT_HTML:
+			html_apropos(outst.outdata, res, ressz,
+			    &conf.manpath);
+			break;
+		default:
+			/* -Tlint and -Ttree just pass through. */
+			break;
+		}
+		outdata_free(&outst);
+		mchars_free();
 		goto out;
 	default:
 		break;
@@ -749,25 +771,8 @@ main(int argc, char *argv[])
 		mandoc_msg(MANDOCERR_TAG, 0, 0, "%s", conf.output.tag);
 		conf.output.tag = NULL;
 	}
-	if (outst.outdata != NULL) {
-		switch (outst.outtype) {
-		case OUTT_HTML:
-			html_free(outst.outdata);
-			break;
-		case OUTT_MARKDOWN:
-		case OUTT_UTF8:
-		case OUTT_LOCALE:
-		case OUTT_ASCII:
-			ascii_free(outst.outdata);
-			break;
-		case OUTT_PDF:
-		case OUTT_PS:
-			pspdf_free(outst.outdata);
-			break;
-		default:
-			break;
-		}
-	}
+
+	outdata_free(&outst);
 	mandoc_xr_free();
 	mparse_free(mp);
 	mchars_free();
@@ -1165,10 +1170,16 @@ check_xr(struct manpaths *paths, int startdir)
 	}
 }
 
+/*
+ * Allocate possible output media.
+ * Must be followed by outdata_free().
+ */
 static void
 outdata_alloc(struct outstate *outst, struct manoutput *outconf)
 {
 	struct manoutput	 mdopts;
+
+	assert(outst != NULL);
 
 	switch (outst->outtype) {
 	case OUTT_HTML:
@@ -1197,6 +1208,35 @@ outdata_alloc(struct outstate *outst, struct manoutput *outconf)
 		break;
 	case OUTT_PS:
 		outst->outdata = ps_alloc(outconf);
+		break;
+	default:
+		break;
+	}
+}
+
+/*
+ * Free allocations made in outdata_alloc().
+ */
+static void
+outdata_free(struct outstate *outst)
+{
+	assert(outst != NULL);
+	if (outst->outdata == NULL)
+		return;
+
+	switch (outst->outtype) {
+	case OUTT_HTML:
+		html_free(outst->outdata);
+		break;
+	case OUTT_MARKDOWN:
+	case OUTT_UTF8:
+	case OUTT_LOCALE:
+	case OUTT_ASCII:
+		ascii_free(outst->outdata);
+		break;
+	case OUTT_PDF:
+	case OUTT_PS:
+		pspdf_free(outst->outdata);
 		break;
 	default:
 		break;

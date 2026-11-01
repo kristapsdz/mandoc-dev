@@ -56,7 +56,10 @@ TESTSRCS	 = test-attribute.c \
 		   test-vasprintf.c \
 		   test-wchar.c
 
-SRCS		 = arch.c \
+SRCS		 = apropos_html.c \
+		   apropos_markdown.c \
+		   apropos_term.c \
+		   arch.c \
 		   att.c \
 		   catman.c \
 		   cgi.c \
@@ -107,6 +110,7 @@ SRCS		 = arch.c \
 		   mandocd.c \
 		   mandocdb.c \
 		   manpath.c \
+		   markdown.c \
 		   mansearch.c \
 		   mdoc.c \
 		   mdoc_argv.c \
@@ -201,6 +205,7 @@ DISTFILES	 = INSTALL \
 		   mandocd.8 \
 		   mansearch.3 \
 		   mansearch.h \
+		   markdown.h \
 		   mchars_alloc.3 \
 		   mdoc.7 \
 		   mdoc.h \
@@ -280,14 +285,18 @@ ALL_COBJS	 = compat_err.o \
 		   compat_strtonum.o \
 		   compat_vasprintf.o
 
-MANDOC_HTML_OBJS = eqn_html.o \
+MANDOC_HTML_OBJS = apropos_html.o \
+		   eqn_html.o \
 		   html.o \
 		   man_html.o \
 		   mdoc_html.o \
 		   roff_html.o \
 		   tbl_html.o
 
-MANDOC_TERM_OBJS = eqn_term.o \
+MANDOC_TERM_OBJS = apropos_markdown.o \
+		   apropos_term.o \
+		   eqn_term.o \
+		   markdown.o \
 		   man_term.o \
 		   mdoc_term.o \
 		   roff_term.o \

@@ -784,6 +784,9 @@ pg_searchres(const struct req *req, struct manpage *r, size_t sz)
 	if (sz > 1) {
 		if (resp_begin_html(200, NULL, file) == 0)
 			puts("<header>");
+
+		/* TODO: reach into apropos_html.c. */
+
 		resp_searchform(req,
 		    req->q.equal || sz == 1 ? FOCUS_NONE : FOCUS_QUERY);
 		puts("</header>\n"

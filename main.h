@@ -18,6 +18,8 @@
 
 struct	roff_meta;
 struct	manoutput;
+struct	manpage;
+struct	manpaths;
 
 /*
  * Definitions for main.c-visible output device functions, e.g., -Thtml
@@ -27,6 +29,8 @@ struct	manoutput;
  */
 
 void		 *html_alloc(const struct manoutput *);
+void		  html_apropos(void *, const struct manpage *, size_t,
+			const struct manpaths *);
 void		  html_mdoc(void *, const struct roff_meta *);
 void		  html_man(void *, const struct roff_meta *);
 void		  html_reset(void *);
@@ -46,8 +50,12 @@ void		 *pdf_alloc(const struct manoutput *);
 void		 *ps_alloc(const struct manoutput *);
 void		  pspdf_free(void *);
 
+void		  terminal_apropos(void *, const struct manpage *, size_t,
+			const struct manpaths *);
 void		  terminal_mdoc(void *, const struct roff_meta *);
 void		  terminal_man(void *, const struct roff_meta *);
 void		  terminal_sepline(void *);
 
+void		  markdown_apropos(void *, const struct manpage *, size_t,
+			const struct manpaths *);
 void		  markdown_mdoc(void *, const struct roff_meta *);
