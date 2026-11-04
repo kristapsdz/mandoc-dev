@@ -125,21 +125,36 @@ command line options of the same names.
 For details, see the
 .Xr mandoc 1
 manual.
+The
+.Cm terminal
+alias stands for
+.Cm ascii ,
+.Cm locale ,
+and
+.Cm utf8 ;
+while
+.Cm pspdf
+stands for
+.Cm ps
+and
+.Cm pdf .
 .Pp
-.Bl -column fragment integer "ascii, utf8" -compact
+.Bl -column fragment integer "terminal, html, pspdf" -compact
 .It Ar option   Ta Ar value Ta used by Fl T Ta purpose
 .It Ta Ta Ta
-.It Ic colours    Ta string   Ta Cm ascii , utf8 Ta colour assignments
-.It Ic colourmode Ta string   Ta Cm ascii , utf8 Ta colour encoding mode
-.It Ic encoding   Ta string   Ta Cm ascii , utf8 Ta escape style
+.It Ic colours    Ta string   Ta Cm terminal Ta colour assignments
+.It Ic colourmode Ta string   Ta Cm terminal Ta colour encoding mode
+.It Ic encoding   Ta string   Ta Cm terminal Ta escape style
 .It Ic fragment   Ta none     Ta Cm html Ta print only body
 .It Ic includes   Ta string   Ta Cm html Ta path to header files
-.It Ic indent     Ta integer  Ta Cm ascii , utf8 Ta left margin
+.It Ic indent     Ta integer  Ta Cm terminal Ta left margin
 .It Ic man        Ta string   Ta Cm html Ta path for \&Xr links
-.It Ic paper      Ta string   Ta Cm ps , pdf Ta paper size
+.It Ic manpath    Ta none     Ta Cm terminal , html , pspdf Ta show manpaths in output
+.It Ic links      Ta string   Ta Cm terminal Ta OSC8 links
+.It Ic paper      Ta string   Ta Cm pspdf Ta paper size
 .It Ic style      Ta string   Ta Cm html Ta CSS file
 .It Ic toc        Ta none     Ta Cm html Ta print table of contents
-.It Ic width      Ta string   Ta Cm ascii , utf8 Ta right margin
+.It Ic width      Ta string   Ta Cm terminal Ta right margin
 .El
 .El
 .Sh FILES

@@ -292,7 +292,7 @@ arguments are accepted:
 .It Cm encoding Ns = Ns Ar ansi|bs
 How font modes are encoded for the terminal:
 .Ar bs
-for the default of 
+for the default of
 .Dq backspace
 encoding, or
 .Ar ansi
@@ -352,6 +352,17 @@ to support the
 argument and OSC8 encoding.
 This will automatically enable
 .Cm encoding Ns = Ns Ar ansi .
+.It Cm manpath Ns = Ns Ar mode
+Show the manpage's manpath in output.
+May be set to
+.Ar show-man ,
+.Ar show-apropos ,
+or just
+.Ar show
+to respectively show in
+.Xr man 1 ,
+.Xr apropos 1 ,
+or both commands' output.
 .It Cm tag Ns Op = Ns Ar term
 If the formatted manual page is opened in a pager,
 go to the definition of the
@@ -445,6 +456,17 @@ If two formats are given and a file
 .Ar %N.%S
 exists in the current directory, the first format is used;
 otherwise, the second format is used.
+.It Cm manpath Ns = Ns Ar mode
+Show the manpage's manpath in output.
+May be set to
+.Ar show-man ,
+.Ar show-apropos ,
+or just
+.Ar show
+to respectively show in
+.Xr man 1 ,
+.Xr apropos 1 ,
+or both commands' output.
 .It Cm style Ns = Ns Ar style.css
 The file
 .Ar style.css
@@ -625,6 +647,17 @@ The following
 .Fl O
 argument is accepted:
 .Bl -tag -width Ds
+.It Cm manpath Ns = Ns Ar mode
+Show the manpage's manpath in output.
+May be set to
+.Ar show-man ,
+.Ar show-apropos ,
+or just
+.Ar show
+to respectively show in
+.Xr man 1 ,
+.Xr apropos 1 ,
+or both commands' output.
 .It Cm paper Ns = Ns Ar name
 The paper size
 .Ar name

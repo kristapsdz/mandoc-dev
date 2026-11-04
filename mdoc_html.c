@@ -280,14 +280,18 @@ synopsis_pre(struct html *h, struct roff_node *n)
 	print_otag(h, TAG_P, "c", "Pp");
 }
 
+/*
+ * Handler for -Thtml for a mdoc(7) document parsed into the "mdoc"
+ * variable.
+ * The "arg" must be of type "struct html *".
+ */
 void
 html_mdoc(void *arg, const struct roff_meta *mdoc)
 {
-	struct html		*h;
+	struct html		*h = arg;
 	struct roff_node	*n;
 	struct tag		*t;
 
-	h = (struct html *)arg;
 	n = mdoc->first->child;
 
 	if ((h->oflags & HTML_FRAGMENT) == 0) {
@@ -509,7 +513,7 @@ mdoc_root_pre(const struct roff_meta *meta, struct html *h)
 	print_stagq(h, t);
 
 	print_otag(h, TAG_SPAN, "c", "head-rtitle");
-	print_text(h, title);
+	print_text(h, meta->manpath != NULL ? meta->manpath : title);
 	print_tagq(h, t);
 
 	free(title);

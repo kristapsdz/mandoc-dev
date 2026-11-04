@@ -43,6 +43,7 @@ struct	manoutput {
 	size_t	  indent;
 	size_t	  width;
 	int	  fragment;
+	int	  manpath; /* show manpath */
 	int	  mdoc;
 	int	  noval;
 	int	  synopsisonly;

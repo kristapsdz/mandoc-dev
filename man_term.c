@@ -149,14 +149,18 @@ man_term_act(enum roff_tok tok)
 	return man_term_acts + (tok - MAN_TH);
 }
 
+/*
+ * Handler for -Tascii, -Tlocale, -Tpdf, -Tps, and -Tutf8 for a man(7)
+ * document parsed into the "man" variable.
+ * The "arg" must be of type "struct termp *".
+ */
 void
 terminal_man(void *arg, const struct roff_meta *man)
 {
 	struct mtermp		 mt;
-	struct termp		*p;
+	struct termp		*p = arg;
 	struct roff_node	*n, *nc, *nn;
 
-	p = (struct termp *)arg;
 	p->tcol->rmargin = p->maxrmargin = p->defrmargin;
 	term_tab_set(p, NULL);
 	term_tab_set(p, "T");
@@ -1126,9 +1130,12 @@ print_man_foot(struct termp *p, const struct roff_meta *meta)
 static void
 print_man_head(struct termp *p, const struct roff_meta *meta)
 {
-	const char	*volume;
-	char		*title;
-	size_t		 vollen, titlen;  /* In basic units. */
+	const char	*volume, /* volume */
+	      		*rtitle; /* right-title */
+	char		*ltitle; /* left-title */
+	size_t		 vollen, /* volume length (bu) */
+			 ltitlen, /* left-title length (bu) */
+			 rtitlen; /* right-title length (bu) */
 	int	 	 colouri = p->colouri;
 
 	term_ansi_colourset(MAN_TH, ROFFT_ELEM, p);
@@ -1141,39 +1148,46 @@ print_man_head(struct termp *p, const struct roff_meta *meta)
 
 	/* Top left corner: manual title and section. */
 
-	mandoc_asprintf(&title, "%s(%s)", meta->title, meta->msec);
-	titlen = term_strlen(p, title, TERMFONT_NONE);
+	mandoc_asprintf(&ltitle, "%s(%s)", meta->title, meta->msec);
+	ltitlen = term_strlen(p, ltitle, TERMFONT_NONE);
+
+	rtitle = meta->manpath != NULL ? meta->manpath : ltitle;
+	rtitlen = term_strlen(p, rtitle, TERMFONT_NONE);
 
 	p->flags |= TERMP_NOBREAK | TERMP_NOSPACE;
 	p->trailspace = 1;
 	p->tcol->offset = 0;
 	p->tcol->rmargin =
-	    titlen * 2 + term_len(p, 2) + vollen < p->maxrmargin ?
-	    (p->maxrmargin - vollen + term_len(p, 1)) / 2 :
-	    vollen < p->maxrmargin ? p->maxrmargin - vollen : 0;
+	    ltitlen + rtitlen + term_len(p, 2) + vollen < p->maxrmargin ?
+	    	(p->maxrmargin - vollen + term_len(p, 1)) / 2 :
+	    vollen < p->maxrmargin ?
+	    	p->maxrmargin - vollen :
+	    0;
 
-	term_word(p, title);
+	term_word(p, ltitle);
 	term_flushln(p);
 
 	/* At the top in the middle: manual volume. */
 
 	p->flags |= TERMP_NOSPACE;
 	p->tcol->offset = p->tcol->rmargin;
-	p->tcol->rmargin = p->tcol->offset + vollen + titlen <
-	    p->maxrmargin ? p->maxrmargin - titlen : p->maxrmargin;
+	p->tcol->rmargin =
+		p->tcol->offset + vollen + rtitlen < p->maxrmargin ?
+			p->maxrmargin - rtitlen :
+		p->maxrmargin;
 
 	term_word(p, volume);
 	term_flushln(p);
 
-	/* Top right corner: title and section, again. */
+	/* Top right corner: either title or manpath. */
 
 	p->flags &= ~TERMP_NOBREAK;
 	p->trailspace = 0;
-	if (p->tcol->rmargin + titlen <= p->maxrmargin) {
+	if (p->tcol->rmargin + rtitlen <= p->maxrmargin) {
 		p->flags |= TERMP_NOSPACE;
 		p->tcol->offset = p->tcol->rmargin;
 		p->tcol->rmargin = p->maxrmargin;
-		term_word(p, title);
+		term_word(p, rtitle);
 		term_flushln(p);
 	}
 
@@ -1181,6 +1195,6 @@ print_man_head(struct termp *p, const struct roff_meta *meta)
 	p->tcol->offset = 0;
 	p->tcol->rmargin = p->maxrmargin;
 	term_vspace(p);
-	free(title);
+	free(ltitle);
 	term_ansi_colourpopq(p, colouri);
 }

@@ -69,6 +69,7 @@ enum  manconftok {
 	MANCONF_TOKEN_colours,
 #define MANCONF_TOKEN_ARGS_FLAG MANCONF_TOKEN_colours
 	/* Tokens not taking arguments. */
+	MANCONF_TOKEN_manpath,
 	MANCONF_TOKEN_fragment,
 	MANCONF_TOKEN_noval,
 	MANCONF_TOKEN_toc,
@@ -452,6 +453,7 @@ manconf_output(struct manoutput *conf, const char *cp, int fromfile)
 		{ "encoding",		MANCONF_TOKEN_encoding },
 		{ "tag",		MANCONF_TOKEN_tag },
 		{ "fragment",		MANCONF_TOKEN_fragment },
+		{ "manpath",		MANCONF_TOKEN_manpath },
 		{ "noval",		MANCONF_TOKEN_noval },
 		{ "toc",		MANCONF_TOKEN_toc },
 		{ "links",		MANCONF_TOKEN_links },
@@ -579,6 +581,9 @@ manconf_output(struct manoutput *conf, const char *cp, int fromfile)
 			break;
 		}
 		conf->tag = mandoc_strdup(cp);
+		return 0;
+	case MANCONF_TOKEN_manpath:
+		conf->manpath = 1;
 		return 0;
 	case MANCONF_TOKEN_fragment:
 		conf->fragment = 1;
