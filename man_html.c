@@ -110,15 +110,18 @@ static	const struct man_html_act man_html_acts[MAN_MAX - MAN_TH] = {
 	{ man_MR_pre, NULL }, /* MR */
 };
 
-
+/*
+ * Handler for -Thtml for a man(7) document parsed into the "man"
+ * variable.
+ * The "arg" must be of type "struct html *".
+ */
 void
 html_man(void *arg, const struct roff_meta *man)
 {
-	struct html		*h;
+	struct html		*h = arg;
 	struct roff_node	*n;
 	struct tag		*t;
 
-	h = (struct html *)arg;
 	n = man->first->child;
 
 	if ((h->oflags & HTML_FRAGMENT) == 0) {
@@ -262,14 +265,14 @@ print_man_node(MAN_ARGS)
 }
 
 static void
-man_root_pre(const struct roff_meta *man, struct html *h)
+man_root_pre(const struct roff_meta *meta, struct html *h)
 {
 	struct tag	*t;
 	char		*title;
 
-	assert(man->title);
-	assert(man->msec);
-	mandoc_asprintf(&title, "%s(%s)", man->title, man->msec);
+	assert(meta->title);
+	assert(meta->msec);
+	mandoc_asprintf(&title, "%s(%s)", meta->title, meta->msec);
 
 	t = print_otag(h, TAG_DIV, "cr?", "head", "doc-pageheader",
 	    "aria-label", "Manual header line");
@@ -279,12 +282,12 @@ man_root_pre(const struct roff_meta *man, struct html *h)
 	print_stagq(h, t);
 
 	print_otag(h, TAG_SPAN, "c", "head-vol");
-	if (man->vol != NULL)
-		print_text(h, man->vol);
+	if (meta->vol != NULL)
+		print_text(h, meta->vol);
 	print_stagq(h, t);
 
 	print_otag(h, TAG_SPAN, "c", "head-rtitle");
-	print_text(h, title);
+	print_text(h, meta->manpath != NULL ? meta->manpath : title);
 	print_tagq(h, t);
 	free(title);
 }

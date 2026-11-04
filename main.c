@@ -108,7 +108,7 @@ static	int		  fs_search(const struct mansearch *,
 static	void		  glob_esc(char **, const char *, const char *);
 static	void		  outdata_alloc(struct outstate *, struct manoutput *);
 static	void		  outdata_free(struct outstate *);
-static	void		  parse(struct mparse *, int, const char *,
+static	void		  parse(struct mparse *, int, struct manpage *,
 				struct outstate *, struct manconf *, int);
 static	void		  passthrough(int, int);
 static	void		  process_onefile(struct mparse *, struct manpage *,
@@ -703,7 +703,7 @@ main(int argc, char *argv[])
 		case OUTT_PDF:
 		case OUTT_PS:
 			terminal_apropos(outst.outdata, res, ressz,
-			    &conf.manpath);
+			    &conf.manpath, &conf.output);
 			break;
 		case OUTT_MARKDOWN:
 			markdown_apropos(outst.outdata, res, ressz,
@@ -1027,7 +1027,7 @@ process_onefile(struct mparse *mp, struct manpage *resp,
 	}
 
 	if (resp->form == FORM_SRC)
-		parse(mp, fd, resp->file, outst, conf, startdir);
+		parse(mp, fd, resp, outst, conf, startdir);
 	else {
 		passthrough(fd, conf->output.synopsisonly);
 		outst->had_output = 1;
@@ -1047,10 +1047,11 @@ process_onefile(struct mparse *mp, struct manpage *resp,
 }
 
 static void
-parse(struct mparse *mp, int fd, const char *file,
+parse(struct mparse *mp, int fd, struct manpage *resp,
     struct outstate *outst, struct manconf *conf, int startdir)
 {
-	struct roff_meta	*meta;
+	struct roff_meta *meta;
+	const char	 *file = resp->file;
 
 	assert(fd >= 0);
 	if (file == NULL)
@@ -1075,6 +1076,14 @@ parse(struct mparse *mp, int fd, const char *file,
 
 	mandoc_xr_reset();
 	meta = mparse_result(mp);
+
+	/*
+	 * Include the manpath to be displayed only if it's passed in
+	 * and enabled in our configuration.
+	 */
+
+	if (resp->ipath < conf->manpath.sz && conf->output.manpath)
+		meta->manpath = conf->manpath.paths[resp->ipath];
 
 	/* Execute the out device, if it exists. */
 

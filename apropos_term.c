@@ -27,59 +27,100 @@
 #include "roff.h"
 #include "out.h"
 #include "term.h"
+#include "manconf.h"
 #include "mansearch.h"
 #include "main.h"
 
+/*
+ * Show a specific apropos line for the given "page".
+ */
+static void
+dofile(struct termp *p, const struct manpage *page)
+{
+	char	 	 buf[PATH_MAX];
+	const char	*sec, *name;
+	size_t	 	 colouri = p->colouri;
+
+	p->flags |= TERMP_NOSPACE;
+
+	/* Try to construct a URL if the file is well-formed. */
+
+	if (page->file != NULL &&
+	    (sec = strrchr(page->file, '.')) != NULL &&
+	    (name = strrchr(page->file, '/')) != NULL &&
+	    sec > name) {
+		sec++;
+		name++;
+		/* A section of "10" is invalid. */
+		if (page->sec < 10)
+			snprintf(buf, sizeof(buf),
+				"x-man-page://%d/%.*s",
+				page->sec,
+				(int)(sec - name) - 1,
+				name);
+		else
+			snprintf(buf, sizeof(buf),
+				"x-man-page://%.*s",
+				(int)(sec - name) - 1,
+				name);
+		p->url = buf;
+	}
+
+	p->tcol->offset = term_len(p, 2);
+	p->ti = -p->tcol->offset;
+
+	/* Show the Xr (pages), dash, and descriptions. */
+
+	term_ansi_colourset(MDOC_Xr, ROFFT_ELEM, p);
+	term_word(p, page->names);
+	term_ansi_colourpopq(p, colouri);
+	p->url = NULL;
+	term_word(p, "\\(en");
+	term_word(p, page->output == NULL ? "" : page->output);
+	term_newln(p);
+
+	p->tcol->offset = 0;
+	p->ti = 0;
+}
+
 void
 terminal_apropos(void *arg, const struct manpage *pages, size_t pagesz,
-    const struct manpaths *paths)
+    const struct manpaths *paths, const struct manoutput *output)
 {
-	char		 buf[PATH_MAX];
-	const char	*sec, *name;
-	struct termp	*p;
-	size_t		 i, colouri;
+	struct termp	*p = (struct termp *)arg;
+	size_t		 i, j;
+	int		 first;
 
-	p = (struct termp *)arg;
+	/* Set margins. */
+
 	p->tcol->rmargin = p->maxrmargin = p->defrmargin;
 
 	term_begin(p, NULL, NULL, NULL);
 
-	for (i = 0; i < pagesz; i++) {
-		p->flags |= TERMP_NOSPACE;
-		colouri = p->colouri;
+	/*
+	 * If showing manpaths, go path by path.
+	 * Otherwise, just show all pages in a row.
+	 */
 
-		/* Try to construct a URL if the file is well-formed. */
+	if (output->manpath) {
+		for (i = 0; i < paths->sz; i++) {
+			first = 1;
+			for (j = 0; j < pagesz; j++) {
+				if (pages[j].ipath != i)
+					continue;
+				if (first) {
+					p->flags |= TERMP_NOSPACE;
+					term_word(p, paths->paths[i]);
+					term_newln(p);
+				}
+				dofile(p, &pages[j]);
+				first = 0;
 
-		if (pages[i].file != NULL &&
-		    (sec = strrchr(pages[i].file, '.')) != NULL &&
-		    (name = strrchr(pages[i].file, '/')) != NULL &&
-		    sec > name) {
-			sec++;
-			name++;
-			/* A section of "10" is invalid. */
-			if (pages[i].sec < 10)
-				snprintf(buf, sizeof(buf),
-					"x-man-pages://%d/%.*s",
-					pages[i].sec,
-					(int)(sec - name) - 1,
-					name);
-			else
-				snprintf(buf, sizeof(buf),
-					"x-man-pages://%.*s",
-					(int)(sec - name) - 1,
-					name);
-			p->url = buf;
+			}
 		}
-
-		term_ansi_colourset(MDOC_Xr, ROFFT_ELEM, p);
-		term_word(p, pages[i].names);
-		term_ansi_colourpopq(p, colouri);
-		p->url = NULL;
-
-		term_word(p, "\\(en");
-		term_word(p, pages[i].output == NULL ? "" : pages[i].output);
-		term_newln(p);
-	}
+	} else
+		for (i = 0; i < pagesz; i++)
+			dofile(p, &pages[i]);
 
 	term_end(p);
 }
