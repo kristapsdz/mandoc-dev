@@ -76,7 +76,7 @@ if appearing within a path component, for example
 or
 .Li $HOME/.cache/mandoc .
 The directory must already exist.
-.It Ic manpath Ar path
+.It Ic manpath Op Ar path
 Override the default search
 .Ar path
 for
@@ -86,6 +86,9 @@ and
 .Xr makewhatis 8 .
 It can be used multiple times to specify multiple paths,
 with the order determining the manual page search order.
+If specified without a
+.Ar path ,
+the default path is appended.
 .Pp
 Each path is a tree containing subdirectories
 whose names consist of the strings
@@ -102,6 +105,21 @@ preceded by a dot.
 The latter should contain preformatted manual pages;
 file names should end with
 .Ql .0 .
+If the special path
+.Li $PATH
+is included, each path component of the
+.Ev PATH
+variable is stripped of its trailing
+.Pa sbin/
+or
+.Pa bin/
+and examined for
+.Pa man/
+and
+.Pa share/man
+directories.
+If found, these are then appended to the search path list.
+.Pp
 .Pp
 Creating a
 .Xr mandoc.db 5

@@ -22,6 +22,7 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 
+#include <assert.h>
 #include <ctype.h>
 #include <errno.h>
 #include <limits.h>
@@ -77,13 +78,19 @@ enum  manconftok {
 	MANCONF_TOKEN__MAX
 };
 
-
+/*
+ * Parse from the configuration file "file" (which is set to the default
+ * configuration path if NULL) into "conf". If "pend" is not NULL, it
+ * overrides the manpath given in the file; if "pbeg" is not NULL, it's
+ * prepended to the parsed manpath.
+ */
 void
-manconf_parse(struct manconf *conf, const char *file, char *pend, char *pbeg)
+manconf_parse(struct manconf *conf, const char *file, char *pend,
+    char *pbeg)
 {
 	const char	*penv, *cp;
 	size_t		 len;
-	int		 use_path_from_file = 1;
+	int		 use_path_from_file = 1; /* use conf manpath */
 
 	/* Always prepend -m. */
 	manpath_parseline(&conf->manpath, pbeg, 'm');
@@ -180,14 +187,69 @@ manpath_unveil(struct manpaths *dirs, int writeable)
 #endif
 
 /*
- * Parse a FULL pathname from a colon-separated list of arrays.
+ * Expand to all manpage directories within the root of each $PATH
+ * variable.  For example, having /usr/local/bin in $PATH would (if
+ * found) use /usr/local/man and/or /usr/local/share/man.
+ */
+static void
+manpath_add_path(struct manpaths *dirs)
+{
+	char		 buf[PATH_MAX];
+	const char	*dir;
+	char		*npath;
+	size_t		 sz, pos;
+
+	if ((dir = getenv("PATH")) == NULL)
+		return;
+
+	npath = mandoc_strdup(dir);
+	for (dir = strtok(npath, ":"); dir != NULL;
+	    dir = strtok(NULL, ":")) {
+		if (strlcpy(buf, dir, sizeof(buf)) >= sizeof(buf))
+			continue;
+
+		/* Look for /bin or /sbin trailers. */
+
+		sz = strlen(buf);
+		if (sz >= 4 && strcmp(&buf[sz - 4], "/bin") == 0)
+			pos = sz - 4;
+		else if (sz >= 5 && strcmp(&buf[sz - 5], "/sbin") == 0)
+			pos = sz - 5;
+		else
+			continue;
+
+		/*
+		 * Tack on /man and see if it resolves.
+		 * Pass '\0' as the optionto manpath_add because this is
+		 * a resolved path, not directly given from the command
+		 * line.
+		 */
+
+		buf[pos] = '\0';
+		if (strlcat(buf, "/man", sizeof(buf)) < sizeof(buf) &&
+		    access(buf, R_OK) == 0)
+			manpath_add(dirs, buf, '\0');
+
+		/* Tack on /share/man and see if it resolves. */
+
+		buf[pos] = '\0';
+		if (strlcat(buf, "/share/man", sizeof(buf)) < sizeof(buf) &&
+		    access(buf, R_OK) == 0)
+			manpath_add(dirs, buf, '\0');
+	}
+	free(npath);
+}
+
+/*
+ * Parse a FULL pathname from a colon-separated list of arrays "path".
+ * Does nothing if "path" is NULL.
  */
 static void
 manpath_parseline(struct manpaths *dirs, char *path, char option)
 {
 	char	*dir;
 
-	if (NULL == path)
+	if (path == NULL)
 		return;
 
 	for (dir = strtok(path, ":"); dir; dir = strtok(NULL, ":"))
@@ -197,15 +259,30 @@ manpath_parseline(struct manpaths *dirs, char *path, char option)
 /*
  * Add a directory to the array, ignoring bad directories.
  * Grow the array one-by-one for simplicity's sake.
+ *
+ * FIXME: the weird "option" dictates the flag used for the "dir"
+ * argument and is used ONLY for error reporting: if NUL, it's set from
+ * the configuration file or from defaults.  If 'm' or 'M', it's from
+ * those respective options.  This is because in mandoc(1), '-m' is
+ * either '-mandoc', '-man', or '-mdoc', and not a path at all such as
+ * passed to man(1).  So when invoking mandoc(1), passing "-mdoc"
+ * wouldn't result in an error where we expect "-m PATH" in other
+ * usages.  We should really just pass this in from the main caller and
+ * avoid this altogether.
  */
 static void
 manpath_add(struct manpaths *dirs, const char *dir, char option)
 {
-	char		 buf[PATH_MAX];
-	struct stat	 sb;
+	char		 buf[PATH_MAX]; /* buffer for full path */
 	char		*cp;
+	struct stat	 sb;
 	size_t		 i;
 
+	if (strcmp(dir, "$PATH") == 0) {
+		manpath_add_path(dirs);
+		return;
+	}
+	
 	if ((cp = realpath(dir, buf)) == NULL)
 		goto fail;
 
@@ -301,24 +378,37 @@ manconf_dbdir(struct manconf *conf, const char *cp)
 	mandoc_asprintf(&conf->dbdir, "%s%s",
 	    ocp == NULL ? "" : ocp, cp);
 	free(ocp);
+
+	if ((ocp = strrchr(conf->dbdir, ' ')) != NULL) {
+		if (strcmp(ocp + 1, "autogenerate") == 0) {
+			conf->dbdir_autogen = 1;
+			*ocp = '\0';
+		}
+	}
 }
 
+/*
+ * Parse a man.conf(5) "file" into "conf".  If "use_path_from_file" is
+ * zero, don't set the manpath of the configuration.
+ */
 static void
-manconf_file(struct manconf *conf, const char *file, int use_path_from_file)
+manconf_file(struct manconf *conf, const char *file,
+    int use_path_from_file)
 {
-	char manpath_default[] = MANPATH_DEFAULT;
-
-	FILE		*stream;
-	char		*line, *cp, *ep;
-	enum manconfttok tok;
-	size_t		 linesz, toklen;
+	char		*def; /* manpath defaults */
+	FILE		*stream; /* stream of "file" */
+	char		*line = NULL, /* current line in stream */
+			*cp, /* first non-whitespace in line */
+			*ep; /* last non-whitespace in line */
+	enum manconfttok tok; /* current conf token of line */
+	size_t		 linesz = 0,
+			 toklen;
 	ssize_t		 linelen;
+
+	def = mandoc_strdup(MANPATH_DEFAULT);
 
 	if ((stream = fopen(file, "r")) == NULL)
 		goto out;
-
-	line = NULL;
-	linesz = 0;
 
 	while ((linelen = getline(&line, &linesz, stream)) != -1) {
 		cp = line;
@@ -327,13 +417,15 @@ manconf_file(struct manconf *conf, const char *file, int use_path_from_file)
 			*ep-- = '\0';
 		while (isspace((unsigned char)*cp))
 			cp++;
+		/* Ignore comment lines. */
 		if (cp == ep || *cp == '#')
 			continue;
 
 		for (tok = 0; tok < MANCONF_TTOKEN__MAX; tok++) {
 			toklen = strlen(manconfttoks[tok]);
-			if (cp + toklen < ep &&
-			    isspace((unsigned char)cp[toklen]) &&
+			if (cp + toklen <= ep + 1 &&
+			    (isspace((unsigned char)cp[toklen]) ||
+			     cp[toklen] == '\0') &&
 			    strncmp(cp, manconfttoks[tok], toklen) == 0) {
 				cp += toklen;
 				while (isspace((unsigned char)*cp))
@@ -344,9 +436,13 @@ manconf_file(struct manconf *conf, const char *file, int use_path_from_file)
 
 		switch (tok) {
 		case MANCONF_TTOKEN_manpath:
-			if (use_path_from_file)
-				manpath_add(&conf->manpath, cp, '\0');
-			*manpath_default = '\0';
+			if (use_path_from_file) {
+				if (*cp == '\0')
+					manpath_parseline(&conf->manpath, def, '\0');
+				else
+					manpath_add(&conf->manpath, cp, '\0');
+			}
+			*def = '\0';
 			break;
 		case MANCONF_TTOKEN_output:
 			manconf_output(&conf->output, cp, 1);
@@ -354,6 +450,7 @@ manconf_file(struct manconf *conf, const char *file, int use_path_from_file)
 		case MANCONF_TTOKEN_dbdir:
 			free(conf->dbdir);
 			conf->dbdir = NULL;
+			conf->dbdir_autogen = 0;
 			manconf_dbdir(conf, cp);
 			break;
 		default:
@@ -364,8 +461,9 @@ manconf_file(struct manconf *conf, const char *file, int use_path_from_file)
 	fclose(stream);
 
 out:
-	if (use_path_from_file && *manpath_default != '\0')
-		manpath_parseline(&conf->manpath, manpath_default, '\0');
+	if (use_path_from_file && *def != '\0')
+		manpath_parseline(&conf->manpath, def, '\0');
+	free(def);
 }
 
 /*
