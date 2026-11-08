@@ -554,7 +554,7 @@ man_MR_pre(MAN_ARGS)
 
 	if (name != NULL && section != NULL && h->base_man1 != NULL)
 		t = print_otag(h, TAG_A, "chM?", "Xr",
-		    name, section, "aria-label", label);
+		    name, section, man->manpath, "aria-label", label);
 	else
 		t = print_otag(h, TAG_A, "c?", "Xr", "aria-label", label);
 

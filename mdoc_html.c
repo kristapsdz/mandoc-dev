@@ -696,7 +696,7 @@ mdoc_xr_pre(MDOC_ARGS)
 
 	if (h->base_man1)
 		print_otag(h, TAG_A, "chM?", "Xr",
-		    name, section, "aria-label", label);
+		    name, section, meta->manpath, "aria-label", label);
 	else
 		print_otag(h, TAG_A, "c?", "Xr", "aria-label", label);
 
