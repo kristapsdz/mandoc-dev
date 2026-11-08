@@ -120,6 +120,16 @@ manconf_parse(struct manconf *conf, const char *file, char *pend, char *pbeg)
 		file = MAN_CONF_FILE;
 	manconf_file(conf, file, use_path_from_file);
 
+	/* Allow environment to override colour/link configuration. */
+
+	if (getenv("NO_COLOR") != NULL) {
+		free(conf->output.colourmode);
+		conf->output.colourmode = mandoc_strdup("none");
+	}
+
+	if (getenv("NO_HYPERLINKS") != NULL)
+		conf->output.links = 0;
+
 	manpath_parseline(&conf->manpath, pend, '\0');
 
 	free(pbeg);

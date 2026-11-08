@@ -1186,7 +1186,7 @@ check_xr(struct manpaths *paths, int startdir)
 static void
 outdata_alloc(struct outstate *outst, struct manoutput *outconf)
 {
-	struct manoutput	 mdopts;
+	struct manoutput mdopts;
 
 	assert(outst != NULL);
 
@@ -1520,7 +1520,7 @@ spawn_pager(struct outstate *outst, char *tag_target)
 {
 	const struct timespec timeout = { 0, 100000000 };  /* 0.1s */
 	char		*cp;
-#if HAVE_LESS_T || HAVE_LESS_R
+#if HAVE_LESS_T
 	size_t		 cmdlen;
 #endif
 	int		 use_ofn;
@@ -1529,7 +1529,7 @@ spawn_pager(struct outstate *outst, char *tag_target)
 	assert(outst->tag_files->ofd == -1);
 	assert(outst->tag_files->tfs == NULL);
 
-	/* For less(1), use tag file and raw escapes, if applicable. */
+	/* For less(1), use tag file, if applicable. */
 
 	use_ofn = 1;
 #if HAVE_LESS_T
@@ -1548,13 +1548,6 @@ spawn_pager(struct outstate *outst, char *tag_target)
 				use_ofn = 0;
 			}
 		}
-	}
-#endif
-#if HAVE_LESS_R
-	if ((cmdlen = strlen(outst->argv[0])) >= 4) {
-		cp = outst->argv[0] + cmdlen - 4;
-		if (strcmp(cp, "less") == 0)
-			outst->argv[outst->argc++] = mandoc_strdup("-R");
 	}
 #endif
 	if (use_ofn) {
