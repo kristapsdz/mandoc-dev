@@ -70,24 +70,11 @@ enum	focus {
 	FOCUS_QUERY
 };
 
-static	int		 fileprec(const char *file);
-static	void		 html_print(const char *);
-static	void		 html_putchar(char);
 static	int		 http_decode(char *);
 static	void		 http_encode(const char *);
 static	void		 parse_manpath_conf(struct req *);
 static	void		 parse_path_info(struct req *, const char *);
 static	void		 parse_query_string(struct req *, const char *);
-static	void		 pg_error_badrequest(const char *);
-static	void		 pg_error_internal(void);
-static	int		 pg_index(const struct req *);
-static	void		 pg_noresult(const struct req *, int, const char *,
-				const char *);
-static	void		 pg_redirect(const struct req *, const char *);
-static	int		 pg_search(const struct req *);
-static	int		 pg_searchres(const struct req *,
-				struct manpage *, size_t);
-static	int		 pg_show(struct req *, const char *);
 static	int		 resp_begin_html(int, const char *, const char *);
 static	void		 resp_begin_http(int, const char *);
 static	int		 resp_catman(const struct req *, const char *, int);
@@ -600,6 +587,41 @@ validate_filename(const char *file)
 	    (strncmp(file, "man", 3) && strncmp(file, "cat", 3)));
 }
 
+/*
+ * A bad request (HTTP error 400).
+ */
+static void
+pg_error_badrequest(const char *msg)
+{
+	if (resp_begin_html(400, "Bad Request", NULL))
+		puts("</header>");
+	puts("<main>\n"
+	     "<h1>Bad Request</h1>\n"
+	     "<p role=\"doc-notice\" aria-label=\"Bad Request\">");
+	puts(msg);
+	printf("Try again from the\n"
+	       "<a href=\"/%s\">main page</a>.\n"
+	       "</p>\n"
+	       "</main>\n", scriptname);
+	resp_end_html();
+}
+
+/*
+ * An internal error (HTTP error 500).
+ */
+static void
+pg_error_internal(void)
+{
+	if (resp_begin_html(500, "Internal Server Error", NULL))
+		puts("</header>");
+	puts("<main><p role=\"doc-notice\">Internal Server Error</p></main>");
+	resp_end_html();
+}
+
+
+/*
+ * Show a pleasant index page welcoming to the user.
+ */
 static int
 pg_index(const struct req *req)
 {
@@ -632,6 +654,9 @@ pg_index(const struct req *req)
 	return EXIT_SUCCESS;
 }
 
+/*
+ * No results to display.
+ */
 static void
 pg_noresult(const struct req *req, int code, const char *http_msg,
     const char *user_msg)
@@ -648,31 +673,9 @@ pg_noresult(const struct req *req, int code, const char *http_msg,
 	resp_end_html();
 }
 
-static void
-pg_error_badrequest(const char *msg)
-{
-	if (resp_begin_html(400, "Bad Request", NULL))
-		puts("</header>");
-	puts("<main>\n"
-	     "<h1>Bad Request</h1>\n"
-	     "<p role=\"doc-notice\" aria-label=\"Bad Request\">");
-	puts(msg);
-	printf("Try again from the\n"
-	       "<a href=\"/%s\">main page</a>.\n"
-	       "</p>\n"
-	       "</main>\n", scriptname);
-	resp_end_html();
-}
-
-static void
-pg_error_internal(void)
-{
-	if (resp_begin_html(500, "Internal Server Error", NULL))
-		puts("</header>");
-	puts("<main><p role=\"doc-notice\">Internal Server Error</p></main>");
-	resp_end_html();
-}
-
+/*
+ * Redirect from a query to the actual manpage.
+ */
 static void
 pg_redirect(const struct req *req, const char *name)
 {
@@ -692,14 +695,23 @@ pg_redirect(const struct req *req, const char *name)
 	printf("\r\nContent-Type: text/html; charset=utf-8\r\n\r\n");
 }
 
+/*
+ * apropos(1)-like results for a search query (sz is guaranteed to be
+ * non-zero).
+ */
 static int
 pg_searchres(const struct req *req, struct manpage *r, size_t sz)
 {
+	struct manoutput conf; /* man.conf for apropos_html() */
+	struct manpaths	 paths; /* faked-up manpaths from req */
 	char		*arch, *archend;
-	const char	*file, *sec;
-	size_t		 i, iuse;
+	const char	*file, /* file to parse and show */
+	     		*sec;
+	size_t		 i,
+			 iuse;
 	int		 archprio, archpriouse;
 	int		 prio, priouse;
+	void		*vp; /* result of html_alloc() */
 
 	for (i = 0; i < sz; i++) {
 		if (validate_filename(r[i].file))
@@ -780,36 +792,46 @@ pg_searchres(const struct req *req, struct manpage *r, size_t sz)
 		}
 	}
 #endif
+	/*
+	 * Show all results of the search query.
+	 */
 
 	if (sz > 1) {
 		if (resp_begin_html(200, NULL, file) == 0)
 			puts("<header>");
-
-		/* TODO: reach into apropos_html.c. */
-
 		resp_searchform(req,
 		    req->q.equal || sz == 1 ? FOCUS_NONE : FOCUS_QUERY);
-		puts("</header>\n"
-		     "<nav>\n"
-		     "<table class=\"results\">");
-		for (i = 0; i < sz; i++) {
-			printf("  <tr>\n"
-			       "    <td>"
-			       "<a class=\"Xr\" href=\"/");
-			if (*scriptname != '\0')
-				printf("%s/", scriptname);
-			if (strcmp(req->q.manpath, req->p[0]))
-				printf("%s/", req->q.manpath);
-			printf("%.*s\">", fileprec(r[i].file), r[i].file);
-			html_print(r[i].names);
-			printf("</a></td>\n"
-			       "    <td><span class=\"Nd\">");
-			html_print(r[i].output);
-			puts("</span></td>\n"
-			     "  </tr>");
-		}
-		puts("</table>");
-		puts("</nav>");
+		puts("</header>\n");
+
+		/*
+		 * Create a temporary configuration.
+		 * This does not use man.conf(5) at all.
+		 * Use the CSS file in CSS_DIR and request manpages from
+		 * the current script name.
+		 */
+
+		memset(&conf, 0, sizeof(conf));
+		conf.fragment = 1;
+		conf.style = mandoc_strdup(CSS_DIR "/mandoc.css");
+		mandoc_asprintf(&conf.man, "/%s%s%%M%%N.%%S",
+		    scriptname, *scriptname == '\0' ? "" : "/");
+
+		vp = html_alloc(&conf);
+
+		/*
+		 * XXX: de-consting during assignment.  This is passed
+		 * as a const value into html_apropos().
+		 */
+
+		paths.sz = 1;
+		paths.paths = (char **)&req->q.manpath;
+
+		html_apropos(vp, r, sz, &paths);
+
+		html_free(vp);
+		free(conf.man);
+		free(conf.style);
+
 		if (req->q.equal) {
 			puts("<hr>");
 			return resp_show(req, file, 1);
@@ -992,7 +1014,6 @@ resp_format(const struct req *req, const char *file, int html_begun)
 	struct roff_meta *meta;
 	void		*vp;
 	int		 fd;
-	int		 usepath;
 	int		 irc = EXIT_FAILURE;
 
 	mchars_alloc();
@@ -1028,10 +1049,8 @@ resp_format(const struct req *req, const char *file, int html_begun)
 	memset(&conf, 0, sizeof(conf));
 	conf.fragment = 1;
 	conf.style = mandoc_strdup(CSS_DIR "/mandoc.css");
-	usepath = strcmp(req->q.manpath, req->p[0]);
-	mandoc_asprintf(&conf.man, "/%s%s%s%s%%N.%%S",
-	    scriptname, *scriptname == '\0' ? "" : "/",
-	    usepath ? req->q.manpath : "", usepath ? "/" : "");
+	mandoc_asprintf(&conf.man, "/%s%s%%M%%N.%%S",
+	    scriptname, *scriptname == '\0' ? "" : "/");
 
 	if (html_begun == 0) {
 	 	if (resp_begin_html(200, NULL, file) == 0)
@@ -1042,6 +1061,7 @@ resp_format(const struct req *req, const char *file, int html_begun)
 
 	vp = html_alloc(&conf);
 	meta = mparse_result(mp);
+	meta->manpath = req->q.manpath;
 	if (meta->macroset == MACROSET_MDOC)
 		html_mdoc(vp, meta);
 	else
@@ -1072,6 +1092,11 @@ resp_show(const struct req *req, const char *file, int html_begun)
 		return resp_format(req, file, html_begun);
 }
 
+/*
+ * Respond to a request to display by the full path (not just the
+ * manpath, but the actual path).  The "fullpath" is guaranteed to exist
+ * already, at least in the time-frame of the caller.
+ */
 static int
 pg_show(struct req *req, const char *fullpath)
 {
@@ -1086,7 +1111,7 @@ pg_show(struct req *req, const char *fullpath)
 	manpath = mandoc_strndup(fullpath, file - fullpath);
 	file++;
 
-	if ( ! validate_manpath(req, manpath)) {
+	if (!validate_manpath(req, manpath)) {
 		pg_error_badrequest(
 		    "You specified an invalid manpath.");
 		free(manpath);
@@ -1125,7 +1150,7 @@ pg_show(struct req *req, const char *fullpath)
 	}
 	free(manpath);
 
-	if ( ! validate_filename(file)) {
+	if (!validate_filename(file)) {
 		pg_error_badrequest(
 		    "You specified an invalid manual file.");
 		return EXIT_FAILURE;
@@ -1133,6 +1158,10 @@ pg_show(struct req *req, const char *fullpath)
 	return resp_show(req, file, 0);
 }
 
+/*
+ * Respond to a request by searching for the contents.  This was either
+ * passed as a query or in the path.
+ */
 static int
 pg_search(const struct req *req)
 {
@@ -1174,6 +1203,7 @@ pg_search(const struct req *req)
 		return EXIT_FAILURE;
 	}
 
+	memset(&search, 0, sizeof(struct mansearch));
 	search.arch = req->q.arch;
 	search.sec = req->q.sec;
 	search.outkey = "Nd";
@@ -1336,9 +1366,9 @@ main(void)
 
 	/* Dispatch to the three different pages. */
 
-	if ('\0' != *path)
+	if (*path != '\0')
 		irc = pg_show(&req, path);
-	else if (NULL != req.q.query)
+	else if (req.q.query != NULL)
 		irc = pg_search(&req);
 	else
 		irc = pg_index(&req);

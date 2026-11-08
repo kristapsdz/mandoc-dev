@@ -132,7 +132,6 @@ static	void	 print_word(struct html *, const char *);
 static	void	 print_ctag(struct html *, struct tag *);
 static	int	 print_escape(struct html *, char);
 static	int	 print_encode(struct html *, const char *, const char *, int);
-static	void	 print_href(struct html *, const char *, const char *, int);
 static	void	 print_metaf(struct html *);
 
 
@@ -594,8 +593,13 @@ print_encode(struct html *h, const char *p, const char *pend, int norecurse)
 	return nospace;
 }
 
+/*
+ * Print an href link.  If "man" is checked, interpret the arguments as
+ * a manpage name, section, and manpath.  Only the last may be NULL.
+ */
 static void
-print_href(struct html *h, const char *name, const char *sec, int man)
+print_href(struct html *h, const char *name, const char *sec,
+    const char *manpath, int man)
 {
 	struct stat	 sb;
 	const char	*p, *pp;
@@ -619,6 +623,12 @@ print_href(struct html *h, const char *name, const char *sec, int man)
 				print_byte(h, '1');
 			else
 				print_encode(h, sec, NULL, 1);
+		} else if (man && p[1] == 'M') {
+			if (manpath != NULL) {
+				print_encode(h, manpath, NULL, 1);
+				if (manpath[strlen(manpath) - 1] != '/')
+					print_byte(h, '/');
+			}
 		} else if ((man && p[1] == 'N') ||
 		    (man == 0 && p[1] == 'I'))
 			print_encode(h, name, NULL, 1);
@@ -630,13 +640,31 @@ print_href(struct html *h, const char *name, const char *sec, int man)
 		print_encode(h, pp, NULL, 1);
 }
 
+/*
+ * Print the HTML element "tag" with the custom format string "fmt" and
+ * variable arguments.  The format string may be composed of the
+ * following:
+ *
+ *  - c: next vararg is class attribute
+ *  - h: next vararg is href attribute
+ *  - r: next vararg is role attribute
+ *  - i: next vararg is id attribute
+ *  - ?: next varargs are attribute name then section
+ *  - M: manpage link: next varargs are manpage name, section, then manpath
+ *  - I: external link: next vararg is link
+ *  - R: in-document link: next vararg is id
+ *
+ * And only going last...
+ *
+ *  - s: next vararg is style key and value
+ */
 struct tag *
 print_otag(struct html *h, enum htmltag tag, const char *fmt, ...)
 {
 	va_list		 ap;
 	struct tag	*t;
 	const char	*attr;
-	char		*arg1, *arg2;
+	char		*arg1, *arg2, *arg3;
 	int		 style_written, tflags;
 
 	tflags = htmltags[tag].flags;
@@ -703,7 +731,7 @@ print_otag(struct html *h, enum htmltag tag, const char *fmt, ...)
 		/* Parse attributes and arguments. */
 
 		arg1 = va_arg(ap, char *);
-		arg2 = NULL;
+		arg2 = arg3 = NULL;
 		switch (*fmt++) {
 		case 'c':
 			attr = "class";
@@ -724,8 +752,10 @@ print_otag(struct html *h, enum htmltag tag, const char *fmt, ...)
 		default:
 			abort();
 		}
-		if (*fmt == 'M')
+		if (*fmt == 'M') {
 			arg2 = va_arg(ap, char *);
+			arg3 = va_arg(ap, char *);
+		}
 		if (arg1 == NULL)
 			continue;
 
@@ -737,11 +767,11 @@ print_otag(struct html *h, enum htmltag tag, const char *fmt, ...)
 		print_byte(h, '"');
 		switch (*fmt) {
 		case 'I':
-			print_href(h, arg1, NULL, 0);
+			print_href(h, arg1, NULL, NULL, 0);
 			fmt++;
 			break;
 		case 'M':
-			print_href(h, arg1, arg2, 1);
+			print_href(h, arg1, arg2, arg3, 1);
 			fmt++;
 			break;
 		case 'R':

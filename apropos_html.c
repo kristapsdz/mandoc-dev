@@ -28,6 +28,7 @@
 #include "roff.h"
 #include "out.h"
 #include "html.h"
+#include "manconf.h"
 #include "mansearch.h"
 #include "main.h"
 
@@ -38,7 +39,7 @@ html_apropos(void *arg, const struct manpage *pages, size_t pagesz,
 	char		 buf[32], name[PATH_MAX];
 	const char	*cp;
 	struct html	*h = (struct html *)arg;
-	struct tag	*t, *li, *link;
+	struct tag	*t, *tr, *td;
 	char		*label, *section, *stop;
 	size_t		 i;
 
@@ -57,8 +58,8 @@ html_apropos(void *arg, const struct manpage *pages, size_t pagesz,
 
 	/* Main block and surrounding ul. */
 
-	t = print_otag(h, TAG_MAIN, "c", "apropos");
-	print_otag(h, TAG_UL, "c", "apropos-list");
+	t = print_otag(h, TAG_NAV, "c", "apropos");
+	print_otag(h, TAG_TABLE, "c", "results");
 
 	for (i = 0; i < pagesz; i++) {
 		/*
@@ -73,7 +74,7 @@ html_apropos(void *arg, const struct manpage *pages, size_t pagesz,
 		if ((stop = strrchr(name, '.')) != NULL)
 			*stop = '\0';
 
-		li = print_otag(h, TAG_LI, "");
+		tr = print_otag(h, TAG_TR, "");
 
 		/* For ARIA: label and section. */
 
@@ -86,22 +87,27 @@ html_apropos(void *arg, const struct manpage *pages, size_t pagesz,
 
 		/* Prepend manpage base, if applicable. */
 
+		td = print_otag(h, TAG_TD, "");
 		if (h->base_man1)
-			link = print_otag(h, TAG_A, "chM?", "Xr",
-			    name, section, "aria-label", label);
+			print_otag(h, TAG_A, "chM?", "Xr",
+			    name, section, pages[i].ipath < paths->sz ?
+			    paths->paths[pages[i].ipath] : NULL,
+			    "aria-label", label);
 		else
-			link = print_otag(h, TAG_A, "c?", "Xr", "aria-label", label);
-
+			print_otag(h, TAG_A, "c?", "Xr", "aria-label", label);
 		print_text(h, pages[i].names);
-		print_tagq(h, link);
-		print_text(h, " \\(en ");
+		print_tagq(h, td);
+
+		td = print_otag(h, TAG_TD, "");
 		print_otag(h, TAG_SPAN, "cr", "Nd", "definition");
 		print_text(h, pages[i].output == NULL ? "" : pages[i].output);
 
-		print_tagq(h, li);
+		print_tagq(h, tr);
 		free(label);
 	}
 
 	print_tagq(h, t);
-	print_tagq(h, NULL);
+
+	if ((h->oflags & HTML_FRAGMENT) == 0)
+		print_tagq(h, NULL);
 }
