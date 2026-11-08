@@ -183,6 +183,18 @@ BINM_PAGER=pg			# default is "less" or "more"
 
 LN="ln -sf"			# default is "ln -f"
 
+# By default, ANSI/OSC8 escapes are disabled for terminals They may be
+# enabled here.  (OSC8 is a subset of ANSI, so on is own, does nothing.)
+# To use this, see man.conf(5) for system-wide settings.  The terminal
+# and pager may also need to be configured: most terminals support
+# ANSI/OSC8 by default; however, the pager may not.  For example,
+# less(1) prior to version 566 required "-r" or "-R" for version 661 and
+# prior.  more(1) don't support either ANSI or OSC8.  most(1) supports
+# only ANSI.  moor(1) supports both by default.
+
+TERMINAL_ANSI=1
+TERMINAL_OSC8=1
+
 # Before falling back to the bundled version of the ohash(3) hashing
 # library, autoconfiguration tries the following linker flag to
 # link against your system version.  If you do have ohash(3) on

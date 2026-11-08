@@ -32,11 +32,10 @@
 #include "term.h"
 
 /*
- * If `less -R` isn't defined on this machine, then ANSI escapes aren't
- * supported because they would break less(1).  Provide dummy
- * implementations of all ANSI-related functions to reduce binary size.
+ * If disabled, provide dummy * implementations of all ANSI-related functions
+ * to reduce binary size.
  */
-#if HAVE_LESS_R
+#if TERMINAL_ANSI
 
 /*
  * Map between ANSI colour names and their RGB representations.
@@ -167,6 +166,8 @@ ansi256toansi(struct termp_clr *clr)
  *    type[.class]?=colour
  *
  * Multiple entries may be separated by a colon.
+ *
+ * Returns whether colours are supported.
  */
 int
 term_ansi_init_colour(struct termp *p, const char *ncp, const char *modestr)
@@ -177,7 +178,10 @@ term_ansi_init_colour(struct termp *p, const char *ncp, const char *modestr)
 	char		 r[8], g[8], b[8], ansi256[8];
 	enum termcmode	 mode = TERMCMODE_RGB;
 
-	if (ncp == NULL)
+	/* No colours without an assignment or "none" mode. */
+
+	if (ncp == NULL ||
+	    (modestr != NULL && strcmp(modestr, "none") == 0))
 		return 0;
 
 	if (modestr != NULL && strcmp(modestr, "ansi256") == 0)
@@ -435,16 +439,16 @@ term_ansi_colourpopq(struct termp *p, int i)
 }
 
 /*
- * Only allow OSC8 if built into `less`.
+ * Only allow OSC8 if built in.
  */
-#if HAVE_LESS_R_OSC8
+#if TERMINAL_OSC8
 int
 term_ansi_init_osc8(struct termp *p, int enabled)
 {
 	return enabled;
 }
 
-#else /* HAVE_LESS_R_OSC8 */
+#else /* TERMINAL_OSC8 */
 
 int
 term_ansi_init_osc8(struct termp *p, int enabled)
@@ -452,9 +456,9 @@ term_ansi_init_osc8(struct termp *p, int enabled)
 	return 0;
 }
 
-#endif /* !HAVE_LESS_R_OSC8 */
+#endif /* !TERMINAL_OSC8 */
 
-#else /* HAVE_LESS_R */
+#else /* TERMINAL_ANSI */
 
 int
 term_ansi_init_colour(struct termp *p, const char *cp, const char *modestr)
@@ -468,9 +472,10 @@ term_ansi_init_osc8(struct termp *p, int enabled)
 	return 0;
 }
 
-void
+size_t
 term_ansi_colourset(enum roff_tok tok, enum roff_type type, struct termp *p)
 {
+	return 0;
 }
 
 void
@@ -478,4 +483,4 @@ term_ansi_colourpopq(struct termp *p, int i)
 {
 }
 
-#endif /* ! HAVE_LESS_R */
+#endif /* ! TERMINAL_ANSI */

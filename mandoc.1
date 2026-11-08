@@ -326,9 +326,17 @@ If a
 .Cm colour
 is specified, this controls how the colours are formatted:
 .Ar ansi ,
-.Ar ansi256
+.Ar ansi256 ,
+.Ar rgb ,
 or
-.Ar rgb .
+.Ar none .
+The default is
+.Ar none
+if
+.Cm colours
+is not set, or
+.Ar rgb
+if it is.
 .It Cm indent Ns = Ns Ar indent
 The left margin for normal text is set to
 .Ar indent
@@ -756,6 +764,13 @@ Only used if
 or
 .Fl l
 is specified.
+.It Ev NO_COLOR , NO_HYPERLINKS
+Disables colour or hyperlink output for
+.Fl T Ar ascii ,
+.Fl T Ar locale ,
+and
+.Fl T Ar utf8 .
+Overrides command-line and configuration options.
 .It Ev PAGER
 Specifies the pagination program to use when
 .Ev MANPAGER

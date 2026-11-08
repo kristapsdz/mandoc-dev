@@ -443,9 +443,11 @@ ascii_init(enum termenc enc, const struct manoutput *outopts)
 		p->synopsisonly = 1;
 
 	p->ascii->esc = TERMESC_BS;
+#if TERMINAL_ANSI
 	if (outopts->encoding != NULL &&
 	    strcasecmp(outopts->encoding, "ansi") == 0)
 		p->ascii->esc = TERMESC_ANSI;
+#endif
 
 	if (term_ansi_init_colour(p, outopts->colours,
 	    outopts->colourmode)) {
