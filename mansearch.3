@@ -27,7 +27,7 @@
 .Ft int
 .Fo mansearch
 .Fa "const struct mansearch *search"
-.Fa "const struct manpaths *paths"
+.Fa "const struct manconf *conf"
 .Fa "int argc"
 .Fa "char *argv[]"
 .Fa "struct manpage **res"
@@ -45,9 +45,15 @@ The query arguments are as follows:
 .It Fa "const struct mansearch *search"
 Search options, defined in
 .In mansearch.h .
-.It Fa "const struct manpaths *paths"
-Directories to be searched, defined in
+.It Fa "const struct manconf *conf"
+Defined in
 .In manconf.h .
+Directories to be searched are examind in
+.Li conf->manpath
+and whether to autogenerate
+.Pa mandoc.db
+entries, in
+.Li conf->dbdir_autogen .
 .It Fa "int argc" , "char *argv[]"
 Search criteria, usually taken from the command line.
 .El

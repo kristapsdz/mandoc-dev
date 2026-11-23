@@ -39,32 +39,27 @@ The first word on each line is the name of a configuration directive.
 .Pp
 The following directives are supported:
 .Bl -tag -width Ds
-.It Ic dbdir Op Ar path
+.It Ic dbdir Op Ar path Op Li autogenerate
 Override the default
 .Pa mandoc.db
 database directory.
-By default, or if unset by not providing a
+If specified without a
 .Ar path ,
 .Pa mandoc.db
 files are written and read in the root of each manpath.
-If set, these files are written to
-.Pa path ,
-with the suffix being a unique hash of the manpath directory.
-For example, instead of being in
-.Pa /usr/share/man/mandoc.db ,
-it would be in
-.Pa /tmp/mandoc.db.12345 ,
-where
-.Pa /tmp
-is the path and
-.Li 12345
-is an opaque hash.
 .Pp
+If set,
+.Pa mandoc.db
+files are written to
+.Ar path
+with a suffix of the manpath directory's unique hash.
 The
 .Li $USER
 and
 .Li $HOME
-strings are replaced by the caller's
+strings in
+.Ar path
+are replaced by the caller's
 .Ev USER
 and
 .Ev HOME ,
@@ -76,6 +71,16 @@ if appearing within a path component, for example
 or
 .Li $HOME/.cache/mandoc .
 The directory must already exist.
+.Pp
+If
+.Li autogenerate
+is specified,
+.Pa mandoc.db
+files are created dynamically when not found in
+.Ar path
+by invoking
+.Xr makewhatis 8
+with the missing paths.
 .It Ic manpath Op Ar path
 Override the default search
 .Ar path
@@ -185,9 +190,7 @@ installing it is equivalent to not having a
 .Nm
 file at all.
 .Bd -literal -offset indent
-manpath /usr/share/man
-manpath /usr/X11R6/man
-manpath /usr/local/man
+manpath
 .Ed
 .Sh SEE ALSO
 .Xr apropos 1 ,

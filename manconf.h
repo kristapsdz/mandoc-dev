@@ -54,11 +54,11 @@ struct	manoutput {
 
 struct	manconf {
 	char	 		 *dbdir; /* directory of mandoc.db files */
+	int			  dbdir_autogen; /* auto-generate dbdir */
 	struct manoutput	  output;
 	struct manpaths		  manpath;
 	struct manpaths		  basepath;
 };
-
 
 void	 manconf_parse(struct manconf *, const char *, char *, char *);
 int	 manconf_output(struct manoutput *, const char *, int);

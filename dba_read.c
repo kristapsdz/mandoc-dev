@@ -44,7 +44,7 @@ dba_read(const char *fname)
 	const char		*cp;
 	int32_t			 im, ip, iv, npages;
 
-	if (dbm_open(fname) == -1)
+	if (dbm_open(fname, NULL) == -1)
 		return NULL;
 	npages = dbm_page_count();
 	dba = dba_new(npages < 128 ? 128 : npages);

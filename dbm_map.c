@@ -36,6 +36,7 @@
 #endif
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <regex.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -55,19 +56,28 @@ static int32_t		 max_offset;
  * Open a disk-based database for read-only access.
  * Validate the file format as far as it is not mandoc-specific.
  * Return 0 on success.  Return -1 and set errno on failure.
+ * Sets "ssz" (if not NULL) to be the file size, which is -1 if the file
+ * could not be opened at all (and truncated to the maximum size of
+ * ssize_t, so use this as a signal of the file existing, not actually
+ * its size).
  */
 int
-dbm_map(const char *fname)
+dbm_map(const char *fname, ssize_t *ssz)
 {
 	int		 save_errno;
 	const int32_t	*magic;
 
+	if (ssz != NULL)
+		*ssz = -1;
 	if ((ifd = open(fname, O_RDONLY)) == -1)
 		return -1;
 	if (fstat(ifd, &st) == -1)
 		goto fail;
+	if (ssz != NULL)
+		*ssz = st.st_size > SSIZE_MAX ? SSIZE_MAX : st.st_size;
 	if (st.st_size < 5) {
-		warnx("dbm_map(%s): File too short", fname);
+		if (st.st_size > 0)
+			warnx("dbm_map(%s): File too short", fname);
 		errno = EFTYPE;
 		goto fail;
 	}

@@ -74,14 +74,25 @@ UTF8_LOCALE=en_US.UTF-8		# default is autodetect
 # When man(1) or apropos(1) is called without -m and -M options,
 # MANPATH is not set in the environment, and man.conf(5) is not
 # available, manuals are searched for in the following directory
-# trees by default.
+# trees by default.  See "manpath" in man.conf(5) for user overrides.
 
 MANPATH_DEFAULT="/usr/share/man:/usr/X11R6/man:/usr/local/man"
 
 # Validation of cross references with mandoc -Tlint only looks
-# for manual pages in the following directories by default:
+# for manual pages in the following directories by default.  See
+# "manpath" in man.conf(5) for syntax.
 
 MANPATH_BASE="/usr/share/man:/usr/X11R6/man"
+
+# The default location of mandoc.db databases.  If set to an empty
+# string, mandoc.db databases by default are put at the root of each
+# manpath.  If set, they're put into the given database with unique
+# per-manpath suffixes.  See the "dbdir" statement in man.conf(5) for
+# user overrides.  If the autogenerate default is "1" and dbdir is
+# non-empty, this is as if "autogenerate" was passed to the dbdir.
+
+DBDIR_DEFAULT=""
+DBDIR_AUTOGENERATE_DEFAULT=""
 
 # When man(1) is called with the -S option and no manual page is
 # found matching the requested name and the requested architecture,

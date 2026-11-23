@@ -21,7 +21,7 @@
 
 struct dbm_match;
 
-int		 dbm_map(const char *);
+int		 dbm_map(const char *, ssize_t *);
 void		 dbm_unmap(void);
 void		*dbm_get(int32_t);
 int32_t		*dbm_getint(int32_t);

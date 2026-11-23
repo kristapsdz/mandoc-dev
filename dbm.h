@@ -50,7 +50,7 @@ struct dbm_macro {
 	const int32_t	*pp;
 };
 
-int		 dbm_open(const char *);
+int		 dbm_open(const char *, ssize_t *);
 void		 dbm_close(void);
 
 int32_t		 dbm_page_count(void);
