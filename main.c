@@ -94,7 +94,9 @@ struct	outstate {
 
 int			  mandocdb(int, char *[]);
 
-static	void		  check_xr(struct manpaths *, int);
+static	void		  check_xr(const struct manconf *, struct manpaths *,
+				int);
+static	int		  find_prog(const char *, char **);
 static	void		  fs_append(char **, size_t, int,
 				size_t, const char *, enum form,
 				struct manpage **, size_t *);
@@ -115,7 +117,7 @@ static	void		  process_onefile(struct mparse *, struct manpage *,
 				struct outstate *, struct manconf *, int);
 static	void		  run_pager(struct outstate *, char *);
 static	pid_t		  spawn_pager(struct outstate *, char *);
-static	int		  unveil_pager(struct outstate *, const char *);
+static	int		  configure_pager(struct outstate *, const char *);
 static	void		  usage(enum argmode) __attribute__((__noreturn__));
 static	int		  woptions(char *, enum mandoc_os *, int *);
 
@@ -127,6 +129,7 @@ static	char		 *help_argv[] = {help_arg, NULL};
 int
 main(int argc, char *argv[])
 {
+	char		*makewhatis;	/* absolute path to makewhatis */
 	struct manconf	 conf;		/* Manpaths and output options. */
 	struct outstate	 outst;		/* Output state. */
 	struct winsize	 ws;		/* Result of ioctl(TIOCGWINSZ). */
@@ -396,12 +399,15 @@ main(int argc, char *argv[])
 	 * because it requires realpath(3) on the manpath directories.
 	 * Operating-system specific .Xr validation additionally
 	 * requires a separate base system manpath.
+	 * Do the same for finding the makewhatis absolute path.
 	 */
 
 	manconf_parse(&conf, conf_file, defpaths, auxpaths);
 	if (mandoc_msg_getmin() < MANDOCERR_STYLE)
 		manpath_base(&conf.basepath);
 	search.mandocdb_dir = conf.dbdir;
+	/* TODO: free me... */
+	find_prog(BINM_MAKEWHATIS, &makewhatis);
 
 	/*
 	 * Figure out access to the pager executable first, before any
@@ -410,20 +416,28 @@ main(int argc, char *argv[])
 	if (outst.use_pager &&
 	    conf.output.outfilename == NULL &&
 	    conf.output.tagfilename == NULL &&
-	    unveil_pager(&outst, defpager) == -1)
+	    configure_pager(&outst, defpager) == -1)
 		return mandoc_msg_getrc();
 
 #if HAVE_UNVEIL
 	/*
 	 * If using dbdir for the location of mandoc.db, allow reading
-	 * from the directory containing the databases.
+	 * from the directory containing the databases.  We'll also need
+	 * to run makewhatis on demand.
 	 */
 
-	if (conf.dbdir != NULL &&
-	    unveil(conf.dbdir, "r") == -1) {
-		mandoc_msg(MANDOCERR_UNVEIL, 0, 0, "%s: %s",
-		    conf.dbdir, strerror(errno));
-		return mandoc_msg_getrc();
+	if (conf.dbdir != NULL) {
+		if (conf.dbdir_autogen && makewhatis != NULL &&
+		    unveil(makewhatis, "x") == -1) {
+			mandoc_msg(MANDOCERR_UNVEIL, 0, 0,
+			    "%s: %s", makewhatis, strerror(errno));
+			return mandoc_msg_getrc();
+		}
+		if (unveil(conf.dbdir, "r") == -1) {
+			mandoc_msg(MANDOCERR_UNVEIL, 0, 0, "%s: %s",
+			    conf.dbdir, strerror(errno));
+			return mandoc_msg_getrc();
+		}
 	}
 
 	/*
@@ -504,12 +518,22 @@ main(int argc, char *argv[])
 	}
 
 #if HAVE_PLEDGE
-	/* Restrict access to system calls. */
+	/*
+	 * Restrict access to system calls.
+	 * Basic operation: stdio and rpath.
+	 * If also having a dbdir with autogeneration: also require
+	 * exec/proc (the makewhatis will already be unveiled).
+	 * If needing a pager: additionally cpath, tty, and also
+	 * proc/exec for the pager.
+	 */
 
-	if (outst.use_pager == 0)  /* Needed to read manuals. */
-		c = pledge("stdio rpath", NULL);
-	else	/* Needed for spawn_pager() and term_tag_unlink(). */
+	if (outst.use_pager == 0) { /* Needed to read manuals. */
+		c = !conf.dbdir_autogen ?
+		    pledge("stdio rpath", NULL) :
+		    pledge("stdio rpath exec proc", NULL);
+	} else	/* Needed for spawn_pager() and term_tag_unlink(). */
 		c = pledge("stdio rpath cpath tty proc exec", NULL);
+
 	if (c == -1) {
 		mandoc_msg(MANDOCERR_PLEDGE, 0, 0, "%s", strerror(errno));
 		return mandoc_msg_getrc();
@@ -588,8 +612,8 @@ main(int argc, char *argv[])
 			return (int)mandoc_msg_getrc();
 		}
 		for (res = NULL, ressz = 0; argc > 0; argc--, argv++) {
-			(void)mansearch(&search, &conf.manpath,
-			    1, argv, &resn, &resnsz);
+			(void)mansearch(&search, &conf, 1, argv, &resn,
+			    &resnsz);
 			if (resnsz == 0)
 				(void)fs_search(&search, &conf.manpath,
 				    *argv, &resn, &resnsz);
@@ -665,8 +689,7 @@ main(int argc, char *argv[])
 	/* apropos(1), whatis(1): Process the full search expression. */
 
 	} else if (search.argmode != ARG_FILE) {
-		if (mansearch(&search, &conf.manpath,
-		    argc, argv, &res, &ressz) == 0)
+		if (mansearch(&search, &conf, argc, argv, &res, &ressz) == 0)
 			usage(search.argmode);
 
 		if (ressz == 0) {
@@ -1143,17 +1166,37 @@ parse(struct mparse *mp, int fd, struct manpage *resp,
 		conf->output.tag_found = 1;
 
 	if (mandoc_msg_getmin() < MANDOCERR_STYLE) {
-		check_xr(&conf->basepath, startdir);
+		check_xr(conf, &conf->basepath, startdir);
 	} else if (mandoc_msg_getmin() < MANDOCERR_WARNING)
-		check_xr(&conf->manpath, startdir);
+		check_xr(conf, &conf->manpath, startdir);
 }
 
+/*
+ * Using global mandoc_xr_get(), check all links for whether they appear
+ * in the passed-in paths.  This inherits the dbdir from "conf" for
+ * looking up in mandoc.db; however, if it were so stipulated, the dbdir
+ * databases are NOT autogenerated by this function.
+ *
+ * This function should be passed the "basepath" directories (from
+ * MANPATH_BASE, not user-tunable) if -Wbase is passed as the warning
+ * level.  Otherwise, it should be passed the "manpath" directories,
+ * which are user overridable.
+ */
 static void
-check_xr(struct manpaths *paths, int startdir)
+check_xr(const struct manconf *conf, struct manpaths *paths,
+    int startdir)
 {
+	struct manconf		 manconf;
 	struct mansearch	 search;
 	struct mandoc_xr	*xr;
 	size_t			 sz;
+
+	memset(&manconf, 0, sizeof(struct manconf));
+	manconf.manpath = *paths;
+
+	memset(&search, 0, sizeof(struct mansearch));
+	search.mandocdb_dir = conf->dbdir;
+	/* Do not inherit dbdir_autogen: this shouldn't regenerate. */
 
 	for (xr = mandoc_xr_get(); xr != NULL; xr = xr->next) {
 		if (xr->line == -1)
@@ -1163,7 +1206,7 @@ check_xr(struct manpaths *paths, int startdir)
 		search.outkey = NULL;
 		search.argmode = ARG_NAME;
 		search.firstmatch = 1;
-		if (mansearch(&search, paths, 1, &xr->name, NULL, &sz))
+		if (mansearch(&search, &manconf, 1, &xr->name, NULL, &sz))
 			continue;
 		if (startdir != -1)
 			(void)fchdir(startdir);
@@ -1373,11 +1416,50 @@ woptions(char *arg, enum mandoc_os *os_e, int *wstop)
 	return 0;
 }
 
+/*
+ * Find "prog" in the PATH command line.  If found, return the allocated
+ * memory for its absolute path into "cmd"; otherwise, this is set to
+ * NULL. Returns -1 on failure, 0 on success.  On success, "cmd" can
+ * still be set to NULL if there was no matching filename in the PATH.
+ */
 static int
-unveil_pager(struct outstate *outst, const char *defpager)
+find_prog(const char *prog, char **cmd)
 {
-	const char	*cp, *pager;
-	char		*cmd, *dir, *path;
+	char	*path, *dir;
+
+	*cmd = NULL;
+	if ((path = getenv("PATH")) == NULL || *path == '\0') {
+		mandoc_msg(MANDOCERR_PATH, 0, 0,
+		    "cannot search for \"%s\" in empty PATH",
+		    prog);
+		return -1;
+	}
+	path = mandoc_strdup(path);
+	for (dir = strtok(path, ":"); dir; dir = strtok(NULL, ":")) {
+		mandoc_asprintf(cmd, "%s/%s", dir, prog);
+		if (access(*cmd, X_OK) == 0) {
+			free(path);
+			return 0;
+		}
+		free(*cmd);
+		*cmd = NULL;
+	}
+	free(path);
+	return 0;
+}
+
+/*
+ * First, find the pager that's going to be used: -P overrides MANPAGER
+ * overrides the default "less".  Then allocate the command-line
+ * arguments to be passed to the pager by setting its arguments into
+ * "outst".  Returns -1 on failure, 0 on success.
+ */
+static int
+configure_pager(struct outstate *outst, const char *defpager)
+{
+	const char	*cp,
+	      		*pager; /* the pager command line string */
+	char		*path; /* pager absolute path or NULL */
 	size_t		 len;
 	int		 i;
 
@@ -1424,29 +1506,21 @@ unveil_pager(struct outstate *outst, const char *defpager)
 	/* Use the PATH to find the pager executable. */
 
 	if (outst->argv[0][0] != '/') {
-		if ((path = getenv("PATH")) == NULL || *path == '\0') {
-			mandoc_msg(MANDOCERR_PATH, 0, 0,
-			    "cannot search for \"%s\" in empty PATH",
-			    outst->argv[0]);
+		if (find_prog(outst->argv[0], &path) == -1)
 			return -1;
+		if (path != NULL) {
+			free(outst->argv[0]);
+			outst->argv[0] = path;
 		}
-		path = mandoc_strdup(path);
-		for (dir = strtok(path, ":"); dir; dir = strtok(NULL, ":")) {
-			mandoc_asprintf(&cmd, "%s/%s", dir, outst->argv[0]);
-			if (access(cmd, X_OK) == 0) {
-				free(outst->argv[0]);
-				outst->argv[0] = cmd;
-				break;
-			}
-			free(cmd);
-		}
-		free(path);
 	}
 	if (outst->argv[0][0] != '/') {
 		mandoc_msg(MANDOCERR_PATH, 0, 0,
 		    "pager \"%s\" not found in PATH", outst->argv[0]);
 		return -1;
 	}
+
+	/* Conditionally unveil() the absolute path. */
+
 #if HAVE_UNVEIL
 	if (unveil(outst->argv[0], "x") == -1) {
 		mandoc_msg(MANDOCERR_UNVEIL, 0, 0, "%s: %s",

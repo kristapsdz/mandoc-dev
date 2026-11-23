@@ -1160,18 +1160,22 @@ pg_show(struct req *req, const char *fullpath)
 
 /*
  * Respond to a request by searching for the contents.  This was either
- * passed as a query or in the path.
+ * passed as a query or in the path.  Returns EXIT_FAILURE or
+ * EXIT_SUCCESS.
  */
 static int
 pg_search(const struct req *req)
 {
-	struct mansearch	  search;
-	struct manpaths		  paths;
-	struct manpage		 *res;
-	char			**argv;
-	char			 *query, *rp, *wp;
-	size_t			  ressz;
-	int			  argc, irc;
+	struct manconf		  manconf; /* dummy mansearch config */
+	struct mansearch	  search; /* search query */
+	struct manpage		 *res; /* search results */
+	char			**argv; /* req->q.query tokenised */
+	char			 *query, /* saved req->q.query */
+				 *rp, /* position in req->q.query */
+				 *wp; /* position in req->q.query */
+	size_t			  ressz; /* results in "res" */
+	int			  argc, /* size of "argv" */
+				  irc; /* this "irc"s me har har */
 
 #if HAVE_UNVEIL
 	if (unveil(MAN_DIR, "") == -1) {
@@ -1210,9 +1214,10 @@ pg_search(const struct req *req)
 	search.argmode = req->q.equal ? ARG_NAME : ARG_EXPR;
 	search.firstmatch = 1;
 
-	paths.sz = 1;
-	paths.paths = mandoc_malloc(sizeof(char *));
-	paths.paths[0] = mandoc_strdup(".");
+	memset(&manconf, 0, sizeof(struct manconf));
+	manconf.manpath.sz = 1;
+	manconf.manpath.paths = mandoc_malloc(sizeof(char *));
+	manconf.manpath.paths[0] = mandoc_strdup(".");
 
 	/*
 	 * Break apart at spaces with backslash-escaping.
@@ -1250,7 +1255,7 @@ pg_search(const struct req *req)
 	irc = EXIT_SUCCESS;
 	if (req->isquery && req->q.equal && argc == 1)
 		pg_redirect(req, argv[0]);
-	else if (mansearch(&search, &paths, argc, argv, &res, &ressz) == 0)
+	else if (mansearch(&search, &manconf, argc, argv, &res, &ressz) == 0)
 		pg_noresult(req, 400, "Bad Request",
 		    "You entered an invalid query.");
 	else if (ressz == 0)
@@ -1260,8 +1265,8 @@ pg_search(const struct req *req)
 
 	free(query);
 	mansearch_free(res, ressz);
-	free(paths.paths[0]);
-	free(paths.paths);
+	free(manconf.manpath.paths[0]);
+	free(manconf.manpath.paths);
 	return irc;
 }
 

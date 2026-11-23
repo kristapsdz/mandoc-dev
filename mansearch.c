@@ -19,6 +19,7 @@
 
 #include <sys/mman.h>
 #include <sys/types.h>
+#include <sys/wait.h>
 
 #include <assert.h>
 #if HAVE_ERR
@@ -80,21 +81,62 @@ static	void		 exprfree(struct expr *);
 static	int		 manpage_compare(const void *, const void *);
 
 
-int
-mansearch(const struct mansearch *search,
-		const struct manpaths *paths,
-		int argc, char *argv[],
-		struct manpage **res, size_t *sz)
+/*
+ * Spawn makewhatis (really BINM_MAKEWHATIS) with the arguments "argv"
+ * (which must contain BINM_MAKEWHATIS as the first argument) as a
+ * grandchild.  Remains silent if the child could not be spawned, but
+ * will warn if fork() fails.
+ */
+static void
+spawn_makewhatis(char *const argv[])
 {
-	char		 mandoc_db[PATH_MAX];
-	struct dbm_res	*rp;
-	struct expr	*e;
-	struct dbm_page	*page;
-	struct manpage	*mpage;
-	struct ohash	*htab;
-	size_t		 cur, i, maxres, outkey;
-	unsigned int	 slot;
-	int		 argi, im;
+	pid_t	 pid, pid2;
+
+	switch ((pid = fork())) {
+	case 0:
+		switch ((pid2 = fork())) {
+		case 0:
+			execvp(BINM_MAKEWHATIS, argv);
+			/* FALLTHROUGH */
+		case -1:
+			_exit(1);
+			/* NOTREACHED */
+		default:
+			break;
+		}
+		_exit(0);
+	case -1:
+		warn(NULL);
+		return;
+	default:
+		waitpid(pid, NULL, 0);
+		break;
+	}
+}
+
+/*
+ * See mansearch(3).
+ */
+int
+mansearch(const struct mansearch *search, const struct manconf *conf,
+    int argc, char *argv[], struct manpage **res, size_t *sz)
+{
+	char		 mandoc_db[PATH_MAX]; /* path to mandoc.db */
+	struct expr	*e; /* parsed expression from argc/argv */
+	struct dbm_res	*rp; /* page of results */
+	struct dbm_page	*page; /* resolve result to page */
+	struct manpage	*mpage; /* result manpage */
+	struct ohash	*htab; /* hashtable of results */
+	size_t		 cur, /* number of result pages in "res" */
+			 i,
+			 maxres, /* total size of "res" */
+			 outkey; /* key whose value to show */
+	unsigned int	 slot; /* ohash slot */
+	int		 argi, /* recursion count in exprcomp */
+			 im;
+	char		**rebuilds = NULL; /* manpaths to rebuild */
+	size_t		 rebuildsz = 0; /* size of rebuilds */
+	ssize_t		 dbmsize; /* file size of mandoc.db */
 
 	argi = 0;
 	if ((e = exprcomp(search, argc, argv, &argi)) == NULL) {
@@ -121,21 +163,59 @@ mansearch(const struct mansearch *search,
 	 * Don't let missing/bad databases/directories phase us.
 	 * In each, try to open the resident database and, if it opens,
 	 * scan it for our match expression.
+	 * If the database is a dbdir cache and does not exist, try
+	 * regenerating the cache.
 	 */
 
-	for (i = 0; i < paths->sz; i++) {
-		if (chdir(paths->paths[i]) == -1) {
-			warn("%s", paths->paths[i]);
+	for (i = 0; i < conf->manpath.sz; i++) {
+		if (chdir(conf->manpath.paths[i]) == -1) {
+			warn("%s", conf->manpath.paths[i]);
 			continue;
 		}
 		mansearch_db_path(search->mandocdb_dir, mandoc_db,
-		    NULL, paths->paths[i]);
-		if (dbm_open(mandoc_db) == -1) {
+		    NULL, conf->manpath.paths[i]);
+		if (dbm_open(mandoc_db, &dbmsize) == -1) {
+			if (conf->dbdir_autogen && errno == ENOENT) {
+				assert(search->mandocdb_dir != NULL);
+				/*
+				 * A dbdir-cached database doesn't
+				 * exist.  Queue it for regeneration, if
+				 * possible.
+				 */
+				warnx("%s: not found (queueing)",
+				    conf->manpath.paths[i]);
+				rebuilds = mandoc_reallocarray(rebuilds,
+				    rebuildsz == 0 ? 3 : rebuildsz + 2,
+				    sizeof(char *));
+				if (rebuildsz == 0)
+					rebuilds[rebuildsz++] =
+					    mandoc_strdup(BINM_MAKEWHATIS);
+				rebuilds[rebuildsz++] =
+				    mandoc_strdup(conf->manpath.paths[i]);
+				rebuilds[rebuildsz] = NULL;
+				continue;
+			}
+
+			/*
+			 * A dbdir-cache database was opened, but was
+			 * zero-length.  This means that the path was
+			 * already scanned and didn't contain anything,
+			 * so ignore it.
+			 */
+
+			if (errno == EFTYPE && dbmsize == 0 &&
+			    search->mandocdb_dir != NULL)
+				continue;
+
+			/* Otherwise, report errors. */
+
 			if (errno != ENOENT &&
 			    search->mandocdb_dir == NULL)
-				warn("%s/%s", paths->paths[i], MANDOC_DB);
+				warn("%s/%s", conf->manpath.paths[i], MANDOC_DB);
 			else if (errno != ENOENT)
 				warn("%s", mandoc_db);
+			else
+				warnx("%s: not found", mandoc_db);
 			continue;
 		}
 
@@ -165,12 +245,13 @@ mansearch(const struct mansearch *search,
 			}
 			mpage = *res + cur;
 			mandoc_asprintf(&mpage->file, "%s/%s",
-			    paths->paths[i], page->file + 1);
+			    conf->manpath.paths[i], page->file + 1);
 			if (access(page->file + 1, R_OK) == -1) {
 				warn("%s", mpage->file);
 				warnx("outdated mandoc.db contains "
 				    "bogus %s entry, run makewhatis %s",
-				    page->file + 1, paths->paths[i]);
+				    page->file + 1,
+				    conf->manpath.paths[i]);
 				free(mpage->file);
 				free(rp);
 				continue;
@@ -200,6 +281,15 @@ mansearch(const struct mansearch *search,
 	}
 	if (res != NULL && cur > 1)
 		qsort(*res, cur, sizeof(struct manpage), manpage_compare);
+
+	/* If there are paths that can be rebuild, do it now. */
+
+	if (rebuildsz > 0)
+		spawn_makewhatis(rebuilds);
+	for (i = 0; i < rebuildsz; i++)
+		free(rebuilds[i]);
+	free(rebuilds);
+
 	exprfree(e);
 	*sz = cur;
 	return res != NULL || cur;

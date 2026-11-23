@@ -108,14 +108,14 @@ struct	mansearch {
 };
 
 
-struct	manpaths;
+struct	manconf;
 
-int	mansearch(const struct mansearch *cfg, /* options */
-		const struct manpaths *paths, /* manpaths */
-		int argc, /* size of argv */
-		char *argv[],  /* search terms */
-		struct manpage **res, /* results */
-		size_t *ressz); /* results returned */
+int	mansearch(const struct mansearch *, /* options */
+		const struct manconf *, /* configuration */
+		int, /* size of argv */
+		char *[],  /* search terms */
+		struct manpage **, /* results */
+		size_t *); /* results returned */
 void	mansearch_db_path(const char *, /* db path or NULL for none */
 		char *, /* path to MANDOC_DB (PATH_MAX or NULL) */
 		char *, /* path to temp MANDOC_DB (PATH_MAX or NULL) */

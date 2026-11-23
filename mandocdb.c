@@ -119,7 +119,7 @@ int		 mandocdb(int, char *[]);
 static	void	 dbadd(struct dba *, struct mpage *);
 static	void	 dbadd_mlink(const struct mlink *);
 static	void	 dbprune(struct dba *);
-static	void	 dbwrite(const char *, const char *, struct dba *);
+static	void	 dbwrite(const char *, const char *, struct dba *, int);
 static	void	 filescan(const char *);
 #if HAVE_FTS_COMPARE_CONST
 static	int	 fts_compare(const FTSENT *const *, const FTSENT *const *);
@@ -513,7 +513,7 @@ mandocdb(int argc, char *argv[])
 		if (op != OP_DELETE)
 			mpages_merge(dba, mp);
 		if (nodb == 0)
-			dbwrite(mandoc_db, tmp_mandoc_db, dba);
+			dbwrite(mandoc_db, tmp_mandoc_db, dba, 0);
 		dba_free(dba);
 	} else {
 		/*
@@ -608,7 +608,8 @@ mandocdb(int argc, char *argv[])
 			dba = dba_new(128);
 			mpages_merge(dba, mp);
 			if (nodb == 0)
-				dbwrite(mandoc_db, tmp_mandoc_db, dba);
+				dbwrite(mandoc_db, tmp_mandoc_db, dba,
+				    conf.dbdir != NULL);
 			dba_free(dba);
 
 			if (j + 1 < conf.manpath.sz) {
@@ -2307,15 +2308,23 @@ dbprune(struct dba *dba)
 }
 
 /*
- * Write the database from memory to disk.
+ * Atomically write the database from memory to disk as file "mandoc_db"
+ * using "tmp_mandoc_db" as the temporary filename.
+ * If the database is empty, write an empty file if "writeempty" is
+ * specified, otherwise just remove the existing database.
  */
 static void
-dbwrite(const char *mandoc_db, const char *tmp_mandoc_db, struct dba *dba)
+dbwrite(const char *mandoc_db, const char *tmp_mandoc_db,
+    struct dba *dba, int writeempty)
 {
-	struct stat	 sb1, sb2;
-	char		 tfn[33], *cp1, *cp2;
+	struct stat	 sb1, /* mandoc_db stat */
+			 sb2; /* temporary file stat */
+	char		 tfn[33], /* mktemp() file buffer */
+			*cp1, /* mandoc_db mmap() result */
+			*cp2; /* temporary file mmap() result */
 	off_t		 i;
-	int		 fd1, fd2;
+	int		 fd1, /* mandoc_db descriptor */
+			 fd2; /* temporary file descriptor */
 
 	/*
 	 * Do not write empty databases, and delete existing ones
@@ -2326,6 +2335,8 @@ dbwrite(const char *mandoc_db, const char *tmp_mandoc_db, struct dba *dba)
 	if (dba_array_next(dba->pages) == NULL) {
 		if (unlink(mandoc_db) == -1 && errno != ENOENT)
 			say(mandoc_db, "&unlink");
+		if (writeempty && creat(mandoc_db, 0666) == -1)
+			say(mandoc_db, "&creat");
 		return;
 	}
 

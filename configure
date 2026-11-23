@@ -37,6 +37,7 @@ SOURCEDIR=`dirname "${0}"`
 
 MANPATH_BASE="/usr/share/man:/usr/X11R6/man"
 MANPATH_DEFAULT="/usr/share/man:/usr/X11R6/man:/usr/local/man"
+DBDIR_DEFAULT=""
 DEBUG_MEMORY=0
 OSENUM=
 OSNAME=
@@ -483,6 +484,8 @@ echo
 echo "#define MAN_CONF_FILE \"${ETCDIR}/${MANM_MANCONF}\""
 echo "#define MANPATH_BASE \"${MANPATH_BASE}\""
 echo "#define MANPATH_DEFAULT \"${MANPATH_DEFAULT}\""
+echo "#define DBDIR_DEFAULT \"${DBDIR_DEFAULT}\""
+echo "#define DBDIR_AUTOGENERATE_DEFAULT \"${DBDIR_AUTOGENERATE_DEFAULT}\""
 if [ ${DEBUG_MEMORY} -ne 0 ]; then
 	echo "#define DEBUG_MEMORY ${DEBUG_MEMORY}"
 	DEBUG_OBJS=mandoc_dbg.o

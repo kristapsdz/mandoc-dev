@@ -36,6 +36,7 @@
 #include "manconf.h"
 
 static	void	 manconf_file(struct manconf *, const char *, int);
+static	void	 manconf_dbdir(struct manconf *, const char *);
 static	void	 manpath_add(struct manpaths *, const char *, char);
 static	void	 manpath_parseline(struct manpaths *, char *, char);
 
@@ -92,7 +93,15 @@ manconf_parse(struct manconf *conf, const char *file, char *pend,
 	size_t		 len;
 	int		 use_path_from_file = 1; /* use conf manpath */
 
+	/* Start with default database directory. */
+
+	manconf_dbdir(conf, DBDIR_DEFAULT);
+	if (conf->dbdir != NULL &&
+	    strcmp(DBDIR_AUTOGENERATE_DEFAULT, "1") == 0)
+		conf->dbdir_autogen = 1;
+
 	/* Always prepend -m. */
+
 	manpath_parseline(&conf->manpath, pbeg, 'm');
 	pbeg = NULL;
 
@@ -331,7 +340,7 @@ manconf_free(struct manconf *conf)
 /*
  * Convert the "dbdir" config value into a path by replacing all
  * instances of $USER and $HOME with the user and home, respectively, if
- * defined.
+ * defined.  The configuration's existing dbdir is always unset.
  */
 static void
 manconf_dbdir(struct manconf *conf, const char *cp)
@@ -339,6 +348,10 @@ manconf_dbdir(struct manconf *conf, const char *cp)
 	const char	*user, *ncp, *str, *home;
 	char		*ocp;
 	size_t		 npos;
+
+	free(conf->dbdir);
+	conf->dbdir = NULL;
+	conf->dbdir_autogen = 0;
 
 	if (cp == NULL || *cp == '\0')
 		return;
@@ -448,9 +461,6 @@ manconf_file(struct manconf *conf, const char *file,
 			manconf_output(&conf->output, cp, 1);
 			break;
 		case MANCONF_TTOKEN_dbdir:
-			free(conf->dbdir);
-			conf->dbdir = NULL;
-			conf->dbdir_autogen = 0;
 			manconf_dbdir(conf, cp);
 			break;
 		default:

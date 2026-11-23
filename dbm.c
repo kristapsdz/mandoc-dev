@@ -81,14 +81,18 @@ static char		*macro_bypage(int32_t, int32_t);
  * Open a disk-based mandoc database for read-only access.
  * Map the pages and macros[] arrays.
  * Return 0 on success.  Return -1 and set errno on failure.
+ * Sets "ssz" (if not NULL) to be the file size, which is -1 if the file
+ * could not be opened at all (and truncated to the maximum size of
+ * ssize_t, so use this as a signal of the file existing, not actually
+ * its size).
  */
 int
-dbm_open(const char *fname)
+dbm_open(const char *fname, ssize_t *ssz)
 {
 	const int32_t	*mp, *ep;
 	int32_t		 im;
 
-	if (dbm_map(fname) == -1)
+	if (dbm_map(fname, ssz) == -1)
 		return -1;
 
 	if ((npages = be32toh(*dbm_getint(4))) < 0) {
