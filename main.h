@@ -41,9 +41,9 @@ void		  tree_man(void *, const struct roff_meta *);
 
 void		  man_mdoc(void *, const struct roff_meta *);
 
-void		 *locale_alloc(const struct manoutput *);
-void		 *utf8_alloc(const struct manoutput *);
-void		 *ascii_alloc(const struct manoutput *);
+void		 *locale_alloc(FILE *, const struct manoutput *);
+void		 *utf8_alloc(FILE *, const struct manoutput *);
+void		 *ascii_alloc(FILE *, const struct manoutput *);
 void		  ascii_free(void *);
 
 void		 *pdf_alloc(const struct manoutput *);

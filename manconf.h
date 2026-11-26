@@ -40,8 +40,14 @@ struct	manoutput {
 	char	 *encoding; /* tty escape type (bs, none, ansi) */
 	char	 *tag;
 	char	 *tagfilename;
-	size_t	  indent;
-	size_t	  width;
+	char	 *pagerfoot; /* footer or NULL for default (input) */
+	char	 *pagerhead; /* header or NULL for default (none) */
+	size_t	  indent; /* body text indent (columns) */
+	size_t	  width_visible; /* visible screen space */
+	size_t	  width_fixed; /* fixed width request (colunms) */
+	double	  width_percent; /* percent width request */
+	size_t	  width_min; /* if percent width, min (columns >0) */
+	size_t	  width_max; /* if percent width, max (columns >0) */
 	int	  fragment;
 	int	  manpath; /* show manpath */
 	int	  mdoc;

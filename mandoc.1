@@ -334,8 +334,11 @@ The default is
 .Ar none
 if
 .Cm colours
-is not set, or
+is not set,
+.Ar ansi
+or
 .Ar rgb
+.Pq depending upon the terminal
 if it is.
 .It Cm indent Ns = Ns Ar indent
 The left margin for normal text is set to
@@ -362,6 +365,11 @@ This will automatically enable
 .Cm encoding Ns = Ns Ar ansi .
 .It Cm manpath
 Show the manpage's manpath in output.
+.It Cm pagerhead Ns = Ns Ar format , Cm pagerhead Ns = Ns Ar format
+Header or footer format string for the internal pager.
+See
+.Xr mandoc-pager 7
+for details.
 .It Cm tag Ns Op = Ns Ar term
 If the formatted manual page is opened in a pager,
 go to the definition of the
@@ -2592,6 +2600,7 @@ No output is produced for that input file.
 .Xr eqn 7 ,
 .Xr man 7 ,
 .Xr mandoc_char 7 ,
+.Xr mandoc-pager 7 ,
 .Xr mdoc 7 ,
 .Xr roff 7 ,
 .Xr tbl 7

@@ -285,6 +285,7 @@ static	const char *const type_message[MANDOCERR_MAX] = {
 	"gzdopen",
 	"mkstemp",
 	"open",
+	"open_memstream",
 	"PATH",
 	"pledge",
 	"read",

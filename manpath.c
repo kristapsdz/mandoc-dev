@@ -18,7 +18,6 @@
  */
 #include "config.h"
 
-#include <sys/ioctl.h> 
 #include <sys/types.h>
 #include <sys/stat.h>
 
@@ -61,6 +60,8 @@ enum  manconftok {
 	MANCONF_TOKEN_style,
 	MANCONF_TOKEN_indent,
 	MANCONF_TOKEN_width,
+	MANCONF_TOKEN_pagerhead,
+	MANCONF_TOKEN_pagerfoot,
 	MANCONF_TOKEN_outfilename,
 	MANCONF_TOKEN_tagfilename,
 	MANCONF_TOKEN_colourmode,
@@ -99,6 +100,19 @@ manconf_parse(struct manconf *conf, const char *file, char *pend,
 	if (conf->dbdir != NULL &&
 	    strcmp(DBDIR_AUTOGENERATE_DEFAULT, "1") == 0)
 		conf->dbdir_autogen = 1;
+
+	/* 
+	 * Provide some defaults for colour management: if this is a virtual
+	 * terminal without RGB support, default to using ANSI.
+	 */
+
+	if ((cp = getenv("TERM")) != NULL) {
+		if (strcmp(cp, "vt220") == 0 ||
+		    strcmp(cp, "vt110") == 0) {
+			free(conf->output.colourmode);
+			conf->output.colourmode = mandoc_strdup("ansi");
+		}
+	}
 
 	/* Always prepend -m. */
 
@@ -328,6 +342,8 @@ manconf_free(struct manconf *conf)
 	free(conf->dbdir);
 
 	free(conf->manpath.paths);
+	free(conf->output.pagerhead);
+	free(conf->output.pagerfoot);
 	free(conf->output.includes);
 	free(conf->output.man);
 	free(conf->output.paper);
@@ -484,68 +500,61 @@ out:
 static int
 manconf_width(struct manoutput *conf, const char *cp)
 {
-	struct winsize	 ws; /* ioctl return */
 	const char	*errstr; /* return from strtonum */
 	size_t		 min, /* minimum read in */
 			 max, /* maximum read in */
-			 width, /* width of terminal */
 			 pct; /* percent read in */
 
 	/* If a straight number was given, use it directly. */
 
-	conf->width = strtonum(cp, 1, 1000, &errstr);
+	conf->width_min = conf->width_max = 0;
+	conf->width_percent = 1.0;
+	conf->width_fixed = strtonum(cp, 1, 1000, &errstr);
 	if (errstr == NULL)
 		return 0;
 
-	/* Try to get the terminal width, default to 72. */
-
-	width = 72;
-	if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &ws) != -1 &&
-	    ws.ws_col > 1)
-		width = ws.ws_col;
+	conf->width_fixed = 0;
+	min = max = 0;
 
 	/*
 	 * Try to read inequalities that bound the space.
 	 * This won't work well if the string is malformatted (such as
 	 * 20<20asdf), but it works fine for normative input.
+	 * This always has a non-zero "min" (bounding below), but "max"
+	 * can be zero (unbounded, thus using the fixed terminal width
+	 * if available).
 	 */
 
-	if (sscanf(cp, "%zu<%zu%%<%zu", &min, &pct, &max) == 3) {
-		if (min < 1)
+	if (sscanf(cp, "%zu<%zu%%<%zu", &min, &pct, &max) != 3) {
+		if (sscanf(cp, "%zu%%<%zu", &pct, &max) == 2)
 			min = 1;
-		if (max < 1)
-			max = 1;
-		if (min > max) {
+		else if (sscanf(cp, "%zu<%zu%%", &min, &pct) == 2)
+			max = 0;
+		else if (sscanf(cp, "%zu%%", &pct) == 1) {
+			min = 1;
+			max = 0;
+		} else {
 			mandoc_msg(MANDOCERR_BADVAL_BAD, 0, 0,
-			    "-O width=%s min > max", cp);
+			    "-O width=%s is invalid", cp);
 			return -1;
 		}
-		conf->width = width * (pct / 100.0);
-		if (conf->width < min)
-			conf->width = min;
-		else if (conf->width > max)
-			conf->width = max;
-	} else if (sscanf(cp, "%zu%%<%zu", &pct, &max) == 2) {
-		if (max < 1)
-			max = 1;
-		conf->width = width * (pct / 100.0);
-		if (conf->width > max)
-			conf->width = max;
-	} else if (sscanf(cp, "%zu<%zu%%", &min, &pct) == 2) {
-		if (min < 1)
-			min = 1;
-		conf->width = width * (pct / 100.0);
-		if (conf->width < min)
-			conf->width = min;
-	} else if (sscanf(cp, "%zu%%", &pct) == 1) {
-		conf->width = width * (pct / 100.0);
-	} else {
-		conf->width = 72;
+	}
+
+	if (max != 0 && min > max) {
 		mandoc_msg(MANDOCERR_BADVAL_BAD, 0, 0,
-		    "-O width=%s is invalid", cp);
+		    "-O width=%s min > max", cp);
 		return -1;
 	}
 
+	if (pct <= 0 || pct > 100) {
+		mandoc_msg(MANDOCERR_BADVAL_BAD, 0, 0,
+		    "-O width=%s percent must be (0, 100]", cp);
+		return -1;
+	}
+
+	conf->width_min = min;
+	conf->width_max = max;
+	conf->width_percent = (pct / 100.0);
 	return 0;
 }
 
@@ -562,6 +571,8 @@ manconf_output(struct manoutput *conf, const char *cp, int fromfile)
 		{ "style",		MANCONF_TOKEN_style },
 		{ "indent",		MANCONF_TOKEN_indent },
 		{ "width",		MANCONF_TOKEN_width },
+		{ "pagerhead",		MANCONF_TOKEN_pagerhead },
+		{ "pagerfoot",		MANCONF_TOKEN_pagerfoot },
 		{ "outfilename",	MANCONF_TOKEN_outfilename },
 		{ "tagfilename",        MANCONF_TOKEN_tagfilename },
 		{ "colours",		MANCONF_TOKEN_colours },
@@ -653,11 +664,41 @@ manconf_output(struct manoutput *conf, const char *cp, int fromfile)
 		    "-O indent=%s is %s", cp, errstr);
 		return -1;
 	case MANCONF_TOKEN_width:
-		if (conf->width) {
-			mandoc_asprintf(&oldval, "%zu", conf->width);
+		if (conf->width_fixed) {
+			mandoc_asprintf(&oldval, "%zu", conf->width_fixed);
+			break;
+		} else if (conf->width_min && conf->width_max) {
+			mandoc_asprintf(&oldval, "%zu<%zu%%<%zu",
+			    conf->width_min,
+			    (size_t)(conf->width_percent * 100.0),
+			    conf->width_max);
+			break;
+		} else if (conf->width_min) {
+			mandoc_asprintf(&oldval, "%zu<%zu%%",
+			    conf->width_min,
+			    (size_t)(conf->width_percent * 100.0));
+			break;
+		} else if (conf->width_max) {
+			mandoc_asprintf(&oldval, "%zu%%<%zu",
+			    (size_t)(conf->width_percent * 100.0),
+			    conf->width_max);
 			break;
 		}
 		return manconf_width(conf, cp);
+	case MANCONF_TOKEN_pagerhead:
+		if (conf->pagerhead != NULL) {
+			oldval = mandoc_strdup(conf->pagerhead);
+			break;
+		}
+		conf->pagerhead = mandoc_strdup(cp);
+		return 0;
+	case MANCONF_TOKEN_pagerfoot:
+		if (conf->pagerfoot != NULL) {
+			oldval = mandoc_strdup(conf->pagerfoot);
+			break;
+		}
+		conf->pagerfoot = mandoc_strdup(cp);
+		return 0;
 	case MANCONF_TOKEN_outfilename:
 		if (conf->outfilename != NULL) {
 			oldval = mandoc_strdup(conf->outfilename);
