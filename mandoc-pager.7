@@ -1,0 +1,194 @@
+.\" Copyright (c) Kristaps Dzonsons <kristaps@bsd.lv>
+.\"
+.\" Permission to use, copy, modify, and distribute this software for any
+.\" purpose with or without fee is hereby granted, provided that the above
+.\" copyright notice and this permission notice appear in all copies.
+.\"
+.\" THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+.\" WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+.\" MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+.\" ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+.\" WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+.\" ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+.\" OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+.\"
+.Dd $Mdocdate$
+.Dt MANDOC-PAGER 7
+.Os
+.Sh NAME
+.Nm mandoc-pager
+.Nd internal mandoc pager
+.Sh DESCRIPTION
+The
+.Nm
+facility is invoked from
+.Xr man 1
+by setting the pager to
+.Qq mandoc .
+It cannot be called directly.
+It's configured by
+.Xr man.conf 5 .
+.Pp
+It supports the following input commands to navigate manpages:
+.Bl -tag -width Ds -offset indent
+.It Xo
+.Oo Ar count Oc Ns Li e ,
+.Oo Ar count Oc Ns Li j ,
+.Oo Ar count Oc Ns Li \en ,
+.Oo Ar count Oc Ns Li <arrow down key>
+.Xc
+Scroll down one line.
+If given a
+.Ar count ,
+scroll down by that amount instead.
+.It Xo
+.Oo Ar count Oc Ns Li d ,
+.Oo Ar count Oc Ns Li \(had
+.Xc
+Scroll down half a page or the saved count.
+If given a
+.Ar count ,
+scroll down by that amount intead and save the count.
+.It Xo
+.Oo Ar count Oc Ns Li f ,
+.Oo Ar count Oc Ns Li \(haf ,
+.Oo Ar count Oc Ns <space>
+.Xc
+Scroll down one page.
+If given a
+.Ar count ,
+scroll down by that amount instead.
+.It Li <page down key>
+Scroll down one page.
+.It Oo Ar count Oc Ns Li G
+Scroll down to end.
+If given a
+.Ar count ,
+jump to the given location.
+.It <end key>
+Scroll down to end.
+.It Oo Ar count Oc Ns Li k , Oo Ar count Oc Ns Li <arrow up key>
+Scroll up one line.
+If given a
+.Ar count ,
+scroll up by that amount instead.
+.It Xo
+.Oo Ar count Oc Ns Li u ,
+.Oo Ar count Oc Ns Li \(hau
+.Xc
+Scroll up half a page or the saved count.
+If given a
+.Ar count ,
+scroll up by that amount instead and save the count.
+.Pq Only for Li u No : for Li \(hau No , this will just clear the count.
+.It Xo
+.Oo Ar count Oc Ns Li b ,
+.Oo Ar count Oc Ns Li \(hab ,
+.Xc
+Scroll up one page.
+If given a
+.Ar count ,
+scroll down by that amount instead.
+.It <page up key>
+Scroll up one page.
+.It Oo Ar count Oc Ns Li g
+Scroll up to the beginning.
+If given a
+.Ar count ,
+jump to the given location.
+.It <home key>
+Scroll up to the beginning.
+.El
+.Pp
+Then for searching:
+.Bl -tag -width Ds -offset indent
+.It Li n
+Jump to the next search result after the current position or do nothing
+if there are no search results following (or no result pending).
+If the last search query started with
+.Li ? ,
+jumps to the previous search result instead.
+.It Li N
+Jump to the last search result before the current position or do nothing
+if there are no search results preceding (or no result pending).
+If the last search query started with
+.Li ? ,
+jumps to the next search result instead.
+.It Li /<search string>
+Enter a textual search string, ending it with the
+.Li <enter>
+key.
+Clear the line
+.Pq backspace or Li \(hau
+to stop the request.
+Jumps to the first search results after the current position.
+.It Li ?<search string>
+Enter a textual search string, ending it with the
+.Li <enter>
+key.
+Clear the line
+.Pq backspace or Li \(hau
+to stop the request.
+Jumps to the first search results before the current position.
+.El
+.Pp
+The following general input commamnds:
+.Bl -tag -width Ds -offset indent
+.It Li q
+quit, restoring to original screen buffer
+.It Li Q
+Quit, not restoring to original screen buffer.
+.El
+.Sh CONFIGURATION
+The pager is configured by the
+.Xr man.conf 5
+.Ic pagerhead
+and
+.Ic pagerfoot
+strings, which govern what's displayed in the header or footer,
+respectively.
+They both accept a format string that may contain the following special
+strings filled in by the pager:
+.Bl -tag -width Ds -offset indent
+.It Li $input
+The current user input.
+This is the default footer if none is given.
+Not having this appear somewhere will be very confusing.
+.It Li $usermessage
+User messages.
+This will only appear when there's something to show the user, for
+example, immediately after a search or when jumping between search
+results.
+.It Li $current
+The current line number of the manpage (at the top of the page).
+.It Li $total
+The total number of lines in the manpage.
+.It Li $percent
+The current line number of the manpage as a percent.
+.It Li $span
+This is filled with remaining white-space to fill the terminal window.
+Multiple spans are evenly filled.
+.El
+.Pp
+By default, there is no header and the footer contains only
+.Li $input $usermessage .
+.Sh SEE ALSO
+.Xr man 1
+.Xr man.conf 5
+.Sh STANDARDS
+The pager uses the ANSI X3.64/ECMA-48 escapes extensively.
+This includes the following extensions:
+.Bl -tag -width Ds
+.It Li ESC \&[ ? 7l , ESC \&[ ? 7h
+DEC Private Mode sequence for setting line buffering mode.
+.It Li ESC \&[ ? 25l , ESC \&[ ? 25h
+DEC Private Mode sequence for showing/hiding the cursor.
+.It Li ESC \&[ ? 1049 h , ESC \&[ ? 104l l
+Xterm extension for saving and restoring alternate buffer.
+.El
+.Pp
+The navigation input commands conform to
+.St -p1003.2-92
+and the
+.Xr more 1
+pager specification.

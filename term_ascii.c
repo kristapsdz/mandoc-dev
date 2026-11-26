@@ -55,7 +55,7 @@ enum	termesc {
 	TERMESC_ANSI,
 };
 
-static	struct termp	 *ascii_init(enum termenc, const struct manoutput *);
+static	struct termp	 *ascii_init(FILE *, enum termenc, const struct manoutput *);
 static	int		  ascii_hspan(const struct termp *,
 				const struct roffsu *);
 static	size_t		  ascii_getwidth(const struct termp *, uint32_t, uint32_t);
@@ -96,18 +96,13 @@ struct	termp_ascii {
 };
 
 /*
- * Output a string to the terminal, either after testing for wide
- * character support (if compiled in) or directly.
+ * Output an ANSI escape to the terminal.  Since ANSI escapes can
+ * confuse fwprintf, directly output to fputs().
  */
 static void
-put_string(const char *str)
+put_escape(struct termp *p, const char *str)
 {
-#if HAVE_WCHAR
-	if (fwide(stdout, 0) > 0)
-		wprintf(L"%s", str);
-	else
-#endif /* HAVE_WCHAR */
-		puts(str);
+	(void)fputs(str, p->out);
 }
 
 /*
@@ -115,14 +110,14 @@ put_string(const char *str)
  * wide character support (if compiled in) or directly.
  */
 static void
-put_char(uint32_t ch)
+put_char(struct termp *p, uint32_t ch)
 {
 #if HAVE_WCHAR
-	if (fwide(stdout, 0) > 0)
-		wprintf(L"%lc", (wchar_t)ch);
-	else
+	fputwc((wchar_t)ch, p->out);
+
+#else
+	(void)fputc((int)ch, p->out);
 #endif /* HAVE_WCHAR */
-		putchar((int)ch);
 }
 
 /*
@@ -141,8 +136,8 @@ letter_post(struct termp *p, uint32_t arg)
 	if (TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_BOLD) ||
 	    TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_BI) ||
 	    TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_CB)) {
-		put_char('\b');
-		put_char(arg);
+		put_char(p, '\b');
+		put_char(p, arg);
 	}
 }
 
@@ -153,7 +148,7 @@ letter_post(struct termp *p, uint32_t arg)
  * setting up and tearing down modes in-band.
  */
 static void
-control_mode(const struct termp *p, uint32_t newc, uint32_t oldc)
+control_mode(struct termp *p, uint32_t newc, uint32_t oldc)
 {
 	char	 		 buf[32];
 	uint32_t		 mode = 0;
@@ -267,7 +262,7 @@ control_mode(const struct termp *p, uint32_t newc, uint32_t oldc)
 
 	if (buf[0] != '\0') {
 		strlcat(buf, "m", sizeof(buf));
-		put_string(buf);
+		put_escape(p, buf);
 	}
 
 	/* OSC8 link (OPTIONAL).  Put in their own special sequence. */
@@ -282,14 +277,14 @@ control_mode(const struct termp *p, uint32_t newc, uint32_t oldc)
 		    (oldc, TERMBITS_URL_START) &&
 		    TERMBIT_ISSET(newc, TERMBITS_URL_START)) {
 			assert(p->ascii->url != NULL);
-			put_string("\e]8;;");
-			put_string(p->ascii->url);
-			put_string("\e\\");
+			put_escape(p, "\e]8;;");
+			put_escape(p, p->ascii->url);
+			put_escape(p, "\e\\");
 		}
 		if (TERMBIT_ISSET
 		    (oldc, TERMBITS_URL_START) &&
 		    !TERMBIT_ISSET(newc, TERMBITS_URL_START)) {
-			put_string("\e]8;;\e\\");
+			put_escape(p, "\e]8;;\e\\");
 			/*
 			 * May be NULL if temporarily swapped during
 			 * endline.
@@ -326,8 +321,8 @@ letter_pre(struct termp *p, uint32_t arg)
 		    TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_BI) ||
 		    TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_CI) ||
 		    TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_ITALIC)) {
-			put_char('_');
-			put_char('\b');
+			put_char(p, '_');
+			put_char(p, '\b');
 		}
 	}
 }
@@ -374,14 +369,17 @@ letter_code(struct termp *p, uint32_t arg)
 }
 
 static struct termp *
-ascii_init(enum termenc enc, const struct manoutput *outopts)
+ascii_init(FILE *out, enum termenc enc, const struct manoutput *outopts)
 {
 #if HAVE_WCHAR
 	char		*v;
 #endif
 	struct termp	*p;
+ 	size_t		 width = 78,
+ 			 max_visible = 78;
 
 	p = mandoc_calloc(1, sizeof(*p));
+ 	p->out = out;
 	p->tcol = p->tcols = mandoc_calloc(1, sizeof(*p->tcol));
 	p->maxtcol = 1;
 
@@ -431,13 +429,47 @@ ascii_init(enum termenc enc, const struct manoutput *outopts)
 			p->getwidth = locale_getwidth;
 		}
 
-		fwide(stdout, 1);
+ 		/* The open_memstream() version will fail. */
+ 
+ 		fwide(p->out, 1);
 	}
-#endif
-	p->defrmargin = term_len(p, outopts->width ? outopts->width : 78);
+#endif /* HAVE_WCHAR */
+ 
+ 	/*
+ 	 * Algorithm for computing screen width: if a fixed size is
+ 	 * given, use it, but truncate to the visible screen.
+ 	 *
+ 	 * If a variable size is given, compute the width from either
+ 	 * the screen width or a fixed screen width (78 characters) if
+ 	 * not set.  Then bracket that with the minimum and maximum
+ 	 * given.
+ 	 *
+ 	 * The fallback is 78 characters.
+ 	 */
+ 
+ 	if (outopts->width_fixed) {
+ 		width = outopts->width_fixed;
+ 		if (outopts->width_visible &&
+ 		    width > outopts->width_visible) 
+ 			width = outopts->width_visible;
+ 	} else if (outopts->width_min || outopts->width_max) {
+ 		if (outopts->width_visible)
+ 			max_visible = outopts->width_visible;
+ 		width = max_visible * outopts->width_percent;
+ 		if (outopts->width_min &&
+ 		    width < outopts->width_min)
+ 			width = outopts->width_min;
+ 		if (outopts->width_max &&
+ 		    width > outopts->width_max)
+ 			width = outopts->width_max;
+ 	}
+ 
+ 	p->defrmargin = term_len(p, width);
 	p->lastrmargin = p->maxrmargin = p->defrmargin;
 
-	if (outopts->indent)
+ 	if (outopts->indent == 0 && width < 66)
+ 		p->defindent = 3;
+ 	else if (outopts->indent)
 		p->defindent = outopts->indent;
 	if (outopts->synopsisonly)
 		p->synopsisonly = 1;
@@ -472,21 +504,21 @@ ascii_init(enum termenc enc, const struct manoutput *outopts)
 }
 
 void *
-ascii_alloc(const struct manoutput *outopts)
+ascii_alloc(FILE *out, const struct manoutput *outopts)
 {
-	return ascii_init(TERMENC_ASCII, outopts);
+	return ascii_init(out, TERMENC_ASCII, outopts);
 }
 
 void *
-utf8_alloc(const struct manoutput *outopts)
+utf8_alloc(FILE *out, const struct manoutput *outopts)
 {
-	return ascii_init(TERMENC_UTF8, outopts);
+	return ascii_init(out, TERMENC_UTF8, outopts);
 }
 
 void *
-locale_alloc(const struct manoutput *outopts)
+locale_alloc(FILE *out, const struct manoutput *outopts)
 {
-	return ascii_init(TERMENC_LOCALE, outopts);
+	return ascii_init(out, TERMENC_LOCALE, outopts);
 }
 
 static void
@@ -574,7 +606,7 @@ ascii_letter(struct termp *p, uint32_t arg)
 		return;
 	}
 	letter_pre(p, arg);
-	put_char(arg);
+	put_char(p, arg);
 	letter_post(p, arg);
 }
 
@@ -628,7 +660,7 @@ ascii_endline(struct termp *p, int nline)
 		p->ascii->url = url;
 	}
 
-	put_char('\n');
+	put_char(p, '\n');
 
 	/*
 	 * This is a little awkward: if a code was closed, push it into
@@ -681,7 +713,7 @@ ascii_advance(struct termp *p, size_t len)
 	}
 
 	while (p->viscol + sz / 2 < dst) {
-		put_char(' ');
+		put_char(p, ' ');
 		p->viscol += sz;
 	}
 }

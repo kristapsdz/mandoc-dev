@@ -132,6 +132,7 @@ struct	termp_ps;
 struct	termp_ascii;
 
 struct	termp {
+	FILE		 *out;		/* Output (real/open_memstream()). */
 	struct rofftbl	  tbl;		/* Table configuration. */
 	struct termp_col *tcols;	/* Array of table columns. */
 	struct termp_col *tcol;		/* Current table column. */

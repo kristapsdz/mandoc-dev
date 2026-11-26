@@ -95,6 +95,7 @@ SRCS		 = apropos_html.c \
 		   eqn_term.c \
 		   html.c \
 		   lib.c \
+		   libpager.c \
 		   main.c \
 		   man.c \
 		   man_html.c \
@@ -176,6 +177,7 @@ DISTFILES	 = INSTALL \
 		   libman.h \
 		   libmandoc.h \
 		   libmdoc.h \
+		   libpager.h \
 		   main.h \
 		   makewhatis.8 \
 		   man.1 \
@@ -187,6 +189,7 @@ DISTFILES	 = INSTALL \
 		   man.options.1 \
 		   manconf.h \
 		   mandoc.1 \
+		   mandoc-pager.7 \
 		   mandoc.3 \
 		   mandoc.css \
 		   mandoc.db.5 \
@@ -323,6 +326,7 @@ MAIN_OBJS	 = $(MANDOC_HTML_OBJS) \
 		   $(MANDOC_TERM_OBJS) \
 		   $(DBM_OBJS) \
 		   $(DBA_OBJS) \
+		   libpager.o \
 		   main.o \
 		   manpath.o \
 		   mdoc_man.o \
@@ -377,6 +381,7 @@ WWW_MANS	 = apropos.1.html \
 		   man.1.html \
 		   man.options.1.html \
 		   mandoc.1.html \
+		   mandoc-pager.7.html \
 		   soelim.1.html \
 		   man.cgi.3.html \
 		   mandoc.3.html \
@@ -485,6 +490,7 @@ base-install: mandoc demandoc soelim
 	$(INSTALL_MAN) man.conf.5.edited \
 		$(DESTDIR)$(MANDIR)/man5/$(MANM_MANCONF).5
 	$(INSTALL_MAN) mandoc.db.5.edited $(DESTDIR)$(MANDIR)/man5/mandoc.db.5
+	$(INSTALL_MAN) mandoc-pager.7 $(DESTDIR)$(MANDIR)/man7/mandoc-pager.7
 	$(INSTALL_MAN) man.7.edited $(DESTDIR)$(MANDIR)/man7/$(MANM_MAN).7
 	$(INSTALL_MAN) mdoc.7.edited $(DESTDIR)$(MANDIR)/man7/$(MANM_MDOC).7
 	$(INSTALL_MAN) roff.7.edited $(DESTDIR)$(MANDIR)/man7/$(MANM_ROFF).7
@@ -544,6 +550,7 @@ uninstall:
 	rm -f $(DESTDIR)$(MANDIR)/man1/$(BINM_WHATIS).1
 	rm -f $(DESTDIR)$(MANDIR)/man5/$(MANM_MANCONF).5
 	rm -f $(DESTDIR)$(MANDIR)/man5/mandoc.db.5
+	rm -f $(DESTDIR)$(MANDIR)/man7/mandoc-pager.7
 	rm -f $(DESTDIR)$(MANDIR)/man7/$(MANM_MAN).7
 	rm -f $(DESTDIR)$(MANDIR)/man7/$(MANM_MDOC).7
 	rm -f $(DESTDIR)$(MANDIR)/man7/$(MANM_ROFF).7

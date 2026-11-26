@@ -1,6 +1,6 @@
-apropos_html.o: apropos_html.c config.h mandoc.h mandoc_aux.h mandoc_dbg.h roff.h out.h html.h mansearch.h main.h
+apropos_html.o: apropos_html.c config.h mandoc.h mandoc_aux.h mandoc_dbg.h roff.h out.h html.h manconf.h mansearch.h main.h
 apropos_markdown.o: apropos_markdown.c config.h markdown.h mansearch.h main.h
-apropos_term.o: apropos_term.c config.h roff.h out.h term.h mansearch.h main.h
+apropos_term.o: apropos_term.c config.h roff.h out.h term.h manconf.h mansearch.h main.h
 arch.o: arch.c config.h roff.h
 att.o: att.c config.h roff.h libmdoc.h
 catman.o: catman.c config.h compat_fts.h
@@ -37,7 +37,8 @@ eqn_html.o: eqn_html.c config.h mandoc.h roff.h eqn.h out.h html.h
 eqn_term.o: eqn_term.c config.h eqn.h out.h roff.h term.h
 html.o: html.c config.h mandoc_aux.h mandoc_dbg.h mandoc_ohash.h compat_ohash.h mandoc.h roff.h out.h html.h manconf.h main.h
 lib.o: lib.c config.h roff.h libmdoc.h lib.in
-main.o: main.c config.h mandoc_aux.h mandoc_dbg.h mandoc.h mandoc_xr.h roff.h mdoc.h man.h mandoc_parse.h tag.h term_tag.h main.h manconf.h mansearch.h
+libpager.o: libpager.c libpager.h
+main.o: main.c config.h mandoc_aux.h mandoc_dbg.h mandoc.h mandoc_xr.h roff.h mdoc.h man.h mandoc_parse.h tag.h term_tag.h main.h manconf.h mansearch.h libpager.h
 man.o: man.c config.h mandoc_aux.h mandoc_dbg.h mandoc.h roff.h man.h libmandoc.h roff_int.h libman.h
 man_html.o: man_html.c config.h mandoc_aux.h mandoc_dbg.h mandoc.h roff.h man.h out.h html.h main.h
 man_macro.o: man_macro.c config.h mandoc_dbg.h mandoc.h roff.h man.h libmandoc.h roff_int.h libman.h
