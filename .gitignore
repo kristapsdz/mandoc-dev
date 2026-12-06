@@ -3,6 +3,7 @@
 *.old
 *.edited
 Makefile.local
+configure.local
 config.h
 config.log
 config.sed
@@ -10,3 +11,13 @@ demandoc
 man
 mandoc
 soelim
+*.mandoc_ascii
+*.mandoc_utf8
+*.mandoc_lint
+*.mandoc_markdown
+*.mandoc_html
+*.mandoc_man
+*.mandoc_tag
+*.mandoc_tag_s
+*.in_man
+*.swp
