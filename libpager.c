@@ -16,7 +16,7 @@
 #include "config.h"
 
 #include <sys/ioctl.h>
-#include <sys/poll.h>
+#include <sys/select.h>
 
 #include <assert.h>
 #include <ctype.h>
@@ -1115,7 +1115,7 @@ libpager_run(const struct libpager *pager, const char *header,
 	struct pstate	  st; /* state of pager */
 	struct winsize	  ws; /* ioctl(TIOCGWINSZ) */
 	struct sigaction  sa; /* signal setting */
-	struct pollfd	  fds[1]; /* poll or STDIN_FILENO */
+	fd_set		  fds; /* pselect for STDIN_FILENO */
 	sigset_t	  bmask, /* blocked mask */
 			  mask; /* unblocked mask */
 	char		 *window = NULL; /* window buffer */
@@ -1148,7 +1148,7 @@ libpager_run(const struct libpager *pager, const char *header,
 	/*
 	 * Set up our signal handlers.
 	 * We want to block all relevant signals (SIGINT, SIGTERM,
-	 * SIGQUIT, SIGWINCH) until in a ppoll() in user input.
+	 * SIGQUIT, SIGWINCH) until in a pselect() in user input.
 	 */
 
 	memset(&sa, 0, sizeof(struct sigaction));
@@ -1368,10 +1368,10 @@ libpager_run(const struct libpager *pager, const char *header,
 		 * continue processing.  Otherwise, halt.
 		 */
 
-		fds[0].fd = STDIN_FILENO;
-		fds[0].events = POLLIN;
+		FD_ZERO(&fds);
+		FD_SET(STDIN_FILENO, &fds);
 
-		if (ppoll(fds, 1, NULL, &mask) == -1) {
+		if (pselect(1, &fds, NULL, NULL, NULL, &mask) == -1) {
 			if (errno != EINTR)
 				goto err;
 			if (sigterm)
@@ -1412,7 +1412,7 @@ libpager_run(const struct libpager *pager, const char *header,
 		}
 
 		/*
-		 * FIXME: test if we have input with a quick ppoll and
+		 * FIXME: test if we have input with a quick poll and
 		 * zero timeout, and loop if so instead of redrawing
 		 * everything.
 		 */
