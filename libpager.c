@@ -19,17 +19,18 @@
 #include <sys/select.h>
 
 #include <assert.h>
-#include <ctype.h>
 #include <errno.h>
 #include <limits.h>
 #include <locale.h>
 #include <signal.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <termios.h>
 #include <unistd.h>
 #include <wchar.h>
+#include <wctype.h>
 
 #include "libpager.h"
 
@@ -48,20 +49,23 @@ enum pstate_res {
 
 struct pstate {
 	struct termios	  termios_input; /* original termios */
-	char		 *buf; /* input buffer (w/o NUL) */
+	wchar_t		 *buf; /* input buffer (w/o NUL) */
 	size_t		  bufsz; /* total length of buffer */
 	size_t		  bufpos; /* position in buffer */
+	char		 *rawbuf; /* raw read buffer */
+	size_t		  rawbufsz; /* total length of rawbuf */
+	size_t		  rawbufpos; /* position in rawbuf */
 	size_t		  topmargin; /* screen top margin (rows) */
 	size_t		  height; /* screen height (rows) */
 	size_t		  wheight; /* window height (rows) */
 	size_t		  width; /* screen width (columns) */
 	size_t		  custom_jump; /* saved jump size or zero */
 	size_t		  linepos; /* first line in "lines" to draw */
-	const char	**lines; /* line position index */
+	const char	**lines; /* raw line index in data */
+	const wchar_t	**wlines; /* NUL-terminated line index in wdata */
 	size_t		  linesz; /* number of lines */
-	const char	 *data; /* manpage buffer */
+	char	 	 *data; /* manpage buffer */
 	size_t		  datasz; /* length of data */
-	char		 *search_buf; /* search buffer or NULL */
 	wchar_t		 *search_buf_wc; /* wchar of search buffer */
 	size_t		 *search_res; /* search results or NULL */
 	size_t		  search_ressz; /* length of search_res */
@@ -82,7 +86,7 @@ input_buf_reset(struct pstate *st, size_t isz, enum pstate_res res)
 		st->bufpos = 0;
 		return res;
 	}
-	memmove(&st->buf[0], &st->buf[isz], st->bufpos - isz);
+	wmemmove(&st->buf[0], &st->buf[isz], st->bufpos - isz);
 	st->bufpos -= isz;
 	return res;
 }
@@ -98,7 +102,7 @@ input_buf_shift(struct pstate *st, size_t pos, size_t rel,
 {
 	assert(rel > 0);
 	if (pos <= st->bufpos - 1)
-		memmove(&st->buf[pos - rel], &st->buf[pos],
+		wmemmove(&st->buf[pos - rel], &st->buf[pos],
 		    st->bufpos - pos);
 	st->bufpos -= rel;
 	return res;
@@ -112,7 +116,7 @@ static enum pstate_res
 input_up(struct pstate *st, size_t offset)
 {
 	if (offset == 0 || st->linepos == 0)
-		return PSTATE_CONTINUE;
+		return PSTATE_REDRAW_STATE;
 
 	if (st->linepos < offset)
 		st->linepos = 0;
@@ -130,7 +134,7 @@ static enum pstate_res
 input_down(struct pstate *st, size_t offset)
 {
 	if (offset == 0 || st->linepos + st->wheight >= st->linesz)
-		return PSTATE_CONTINUE;
+		return PSTATE_REDRAW_STATE;
 
 	st->linepos += offset;
 	return PSTATE_REDRAW;
@@ -191,7 +195,7 @@ search_previous(struct pstate *st)
 			st->linepos = j;
 			free(st->usermessage);
 			asprintf(&st->usermessage,
-			    "jumped to search lines %zu/%zu",
+			    "jumped to search line %zu/%zu",
 			    i + 1, st->search_ressz);
 			return PSTATE_REDRAW;
 		}
@@ -213,19 +217,17 @@ search_res_free(struct pstate *st)
 static void
 search_free(struct pstate *st)
 {
-	free(st->search_buf);
 	free(st->search_buf_wc);
-	st->search_buf = NULL;
 	st->search_buf_wc = NULL;
 }
 
 /*
  * Search the text for lines with a match.  Does nothing if
- * "st->search_buf" has not been set.  It clears out any existing search
+ * "st->search_buf_wc" has not been set.  It clears out any existing search
  * results and populates the "st->search_res" with results from the line
  * buffer.  THIS SHOULD BE RE-RUN WHENEVER THE LINE BUFFER CHANGES, ELSE
  * SEARCH RESULTS WILL BE MEANINGLESS. If no results are found, clears
- * "st->search_buf" and "st->search_res".  The search buffer remains
+ * "st->search_buf_wc" and "st->search_res".  The search buffer remains
  * allocated while a search is active, which is until the next search
  * happens.
  *
@@ -236,14 +238,11 @@ search_free(struct pstate *st)
 static enum pstate_res
 search_text(struct pstate *st)
 {
-	const char	*match; /* match in current line */
 	void		*p;
-	size_t		 sblen, /* length of search key */
-			 i,
-			 sz; /* size of current line */
+	size_t		 i; /* current line */
 	const size_t	 saveressz = st->search_ressz; /* saved */
 
-	if (st->search_buf == NULL)
+	if (st->search_buf_wc == NULL)
 		return PSTATE_CONTINUE;
 
 	/* Clear out existing search results. */
@@ -252,23 +251,17 @@ search_text(struct pstate *st)
 	free(st->usermessage);
 	st->usermessage = NULL;
 
-	if (st->search_buf[0] == '\0') {
+	if (st->search_buf_wc[0] == L'\0') {
 		search_free(st);
 		/* Force re-paint of old highlighted results. */
 		return saveressz > 0 ? PSTATE_REDRAW :
 		    PSTATE_REDRAW_STATE;
 	}
 
-	sblen = strlen(st->search_buf);
-
 	/* Search through all lines looking for a single match. */
 
 	for (i = 0; i < st->linesz - 1; i++) {
-		sz = i + 1 == st->linesz ?
-		    &st->data[st->datasz - 1] - st->lines[i] :
-		    (st->lines[i + 1] - st->lines[i]) - 1;
-		match = memmem(st->lines[i], sz, st->search_buf, sblen);
-		if (match == NULL)
+		if (wcswcs(st->wlines[i], st->search_buf_wc) == NULL)
 			continue;
 		p = reallocarray(st->search_res, st->search_ressz + 1,
 		    sizeof(size_t));
@@ -305,20 +298,20 @@ static ssize_t
 search_highlight(struct pstate *st, char **buf, size_t *bufsz)
 {
 	char		 ansibuf[32]; /* current word highlight */
-	const char	*line; /* current line */
+	char		*search_buf;
+	const wchar_t	*line; /* current line */
 	void		*p;
-	wchar_t		 wch; /* converted wchar */
-	int		 wchvis; /* visible columns of wch */
+	int		 wchvis;
 	size_t		 i, /* search result index */
 			 j, /* line that search result appears on */
-			 pos, /* byte position in line */
+			 pos, /* wchar position in line */
 			 vis, /* visible columns until "pos" in line */
-			 sz, /* length of search string */
+			 sz, /* wchars in search string */
+			 mbsz, /* multi-byte search string length */
 			 vissz, /* visible length of search string */
-			 linesz, /* length of current line */
+			 linesz, /* wchar length of current line */
 			 bufpos = 0, /* position in output buffer */
 			 ansisz; /* size of current word highlight */
-	unsigned char	 ch; /* current character */
 
 	if (st->search_ressz == 0)
 		return 0;
@@ -330,14 +323,19 @@ search_highlight(struct pstate *st, char **buf, size_t *bufsz)
 
 	/* Get byte length and visible columns of search. */
 
-	assert(st->search_buf != NULL);
 	assert(st->search_buf_wc != NULL);
-	sz = strlen(st->search_buf);
-	vissz = wcswidth(st->search_buf_wc, sz /* ??? */);
+	if ((mbsz = wcstombs(NULL, st->search_buf_wc, 0)) == (size_t)-1)
+		return -1;
+	if ((search_buf = malloc(mbsz + 1)) == NULL)
+		return -1;
+	wcstombs(search_buf, st->search_buf_wc, mbsz + 1);
+	vissz = wcswidth(st->search_buf_wc, SIZE_MAX);
+	sz = wcslen(st->search_buf_wc);
 
 	for (i = 0; i < st->search_ressz; i++) {
 		j = st->search_res[i];
-		line = st->lines[j];
+		line = st->wlines[j];
+		linesz = wcslen(line);
 		
 		/* Ignore if before current, stop if after window. */
 
@@ -346,18 +344,10 @@ search_highlight(struct pstate *st, char **buf, size_t *bufsz)
 		if (j >= st->linepos + st->wheight - 1)
 			break;
 
-		/* Length of line. */
-
-		linesz = j + 1 == st->linesz ?
-		    &st->data[st->datasz - 1] - line :
-		    (st->lines[j + 1] - line) - 1;
-
 		/*
 		 * Step through line looking for matches.
 		 * Carefully count up visible characters, because the
 		 * ANSI positional escape will use those, not bytes.
-		 * In the event of bad UTF-8 or other error, just bail
-		 * out of the current line.
 		 */
 
 		for (vis = pos = 0; pos <= linesz - sz; ) {
@@ -366,50 +356,22 @@ search_highlight(struct pstate *st, char **buf, size_t *bufsz)
 			 * FIXME: OCS8.
 			 */
 
-			if (line[pos] == '\e') {
+			if (line[pos] == L'\e') {
 				pos++;
-				while (pos < linesz && line[pos] != 'm')
+				while (line[pos] != L'\0' &&
+				    line[pos] != L'm')
 					pos++;
-				if (pos == linesz)
+				if (line[pos] == L'\0')
 					break;
 				pos++;
 				continue;
 			}
 
-			if (strncmp(&line[pos], st->search_buf, sz) != 0) {
-				ch = (unsigned char)line[pos];
-				if (isascii(ch)) {
-					vis++;
-					pos++;
-					continue;
-				}
-
-				/*
-				 * Don't actually parse the UTF-8, just
-				 * try to see how many bytes.  On a bad
-				 * sequence, just abort the line.
-				 */
-
-				if ((ch & 0xE0) == 0xC0)
-					ansisz = 2;
-				else if ((ch & 0xF0) == 0xE0)
-					ansisz = 3;
-				else if ((ch & 0xF8) == 0xF0)
-					ansisz = 4;
-				else
-					break;
-
-				if (pos + ansisz > linesz)
-					break;
-				assert(ansisz < sizeof(ansibuf));
-				memcpy(ansibuf, &line[pos], ansisz);
-				ansibuf[ansisz] = '\0';
-				if (mbtowc(&wch, ansibuf, ansisz) <= 0 ||
-				    (wchvis = wcwidth(wch)) < 0)
-					break;
-
-				pos += ansisz;
-				vis += (size_t)wchvis;
+			if (wcsncmp(&line[pos], st->search_buf_wc,
+			    sz) != 0) {
+				if ((wchvis = wcwidth(line[pos])) > 0)
+					vis += wchvis;
+				pos++;
 				continue;
 			}
 
@@ -424,8 +386,8 @@ search_highlight(struct pstate *st, char **buf, size_t *bufsz)
 
 			/* Allocate buffer space and concatenate. */
 
-			if (bufpos + ansisz + sz + 4 + 1 > *bufsz) {
-				*bufsz = bufpos + ansisz + sz + 4 + 1;
+			if (bufpos + ansisz + mbsz + 4 + 1 > *bufsz) {
+				*bufsz = bufpos + ansisz + mbsz + 4 + 1;
 				if ((p = realloc(*buf, *bufsz)) == NULL)
 					return -1;
 				*buf = p;
@@ -433,15 +395,17 @@ search_highlight(struct pstate *st, char **buf, size_t *bufsz)
 			}
 
 			strlcat(*buf, ansibuf, *bufsz);
-			strlcat(*buf, st->search_buf, *bufsz);
+			strlcat(*buf, search_buf, *bufsz);
 			strlcat(*buf, "\e[0m", *bufsz);
 
-			bufpos += ansisz + sz + 4;
+			bufpos += ansisz + mbsz + 4;
 			pos += sz;
 			vis += vissz;
 			continue;
 		}
 	}
+
+	free(search_buf);
 
 	/*
 	 * Save and restore position on screen, otherwise the buffer
@@ -475,83 +439,83 @@ input_stateless(struct pstate *st, size_t *pos)
 {
 	assert(*pos < st->bufpos);
 	switch (st->buf[*pos]) {
-	case 'R': /* redraw */
+	case L'R': /* redraw */
 		return PSTATE_REDRAW;
-	case 'q': /* quit */
+	case L'q': /* quit */
 		return PSTATE_EXIT;
-	case 'Q': /* quit raw */
+	case L'Q': /* quit raw */
 		return PSTATE_EXIT_RAW;
-	case 'h': /* quit raw */
+	case L'h': /* quit raw */
 		free(st->usermessage);
 		st->usermessage = strdup("see mandoc-pager(7) for help");
 		return PSTATE_REDRAW_STATE;
-	case '\006': /* down page */
-	case 'f':
-	case ' ':
+	case L'\006': /* down page */
+	case L'f':
+	case L' ':
 		return input_down(st, st->wheight - 1);
-	case '\002': /* up page */
-	case 'b':
+	case L'\002': /* up page */
+	case L'b':
 		return input_up(st, st->wheight - 1);
-	case 'G': /* end of file */
+	case L'G': /* end of file */
 		return input_down(st, st->linesz);
-	case 'g': /* beginning of file */
+	case L'g': /* beginning of file */
 		return input_up(st, st->linesz);
-	case 'e': /* down line */
-	case 'j':
-	case '\n':
+	case L'e': /* down line */
+	case L'j':
+	case L'\n':
 		return input_down(st, 1);
-	case 'k': /* up line */
+	case L'k': /* up line */
 		return input_up(st, 1);
-	case '\004': /* down half page */
-	case 'd':
+	case L'\004': /* down half page */
+	case L'd':
 		return input_down(st, st->custom_jump ?
 		    st->custom_jump : st->wheight / 2);
-	case '\025': /* up half page */
-	case 'u':
+	case L'\025': /* up half page */
+	case L'u':
 		return input_up(st, st->custom_jump ?
 		    st->custom_jump : st->wheight / 2);
-	case 'n': /* next search location after current */
+	case L'n': /* next search location after current */
 		return !st->search_rev ? 
 		    search_next(st) : search_previous(st);
-	case 'N': /* previous search location after current */
+	case L'N': /* previous search location after current */
 		return st->search_rev ? 
 		    search_next(st) : search_previous(st);
-	case '\033':
+	case L'\033':
 		if (*pos + 1 >= st->bufpos)
 			return PSTATE_MORE;
 		(*pos)++;
 		switch (st->buf[*pos]) {
-		case '[':
+		case L'[':
 			if (*pos + 1 >= st->bufpos)
 				return PSTATE_MORE;
 			(*pos)++;
 			switch (st->buf[*pos]) {
-			case 'B': /* down line (arrow key) */
+			case L'B': /* down line (arrow key) */
 				return input_down(st, 1);
-			case 'A': /* up line (arrow key) */
+			case L'A': /* up line (arrow key) */
 				return input_up(st, 1);
-			case 'H': /* beginning of file (home key) */
+			case L'H': /* beginning of file (home key) */
 				return input_up(st, st->linesz);
-			case 'F': /* end of file (end key) */
+			case L'F': /* end of file (end key) */
 				return input_down(st, st->linesz);
-			case '6':
+			case L'6':
 				if (*pos + 1 >= st->bufpos)
 					return PSTATE_MORE;
 				(*pos)++;
 				switch (st->buf[*pos]) {
-				case '~': /* down page (page-down) */
+				case L'~': /* down page (page-down) */
 					return input_down(st,
 					    st->wheight - 1);
 				default:
 					break;
 				}
 				break;
-			case '5':
+			case L'5':
 				if (*pos + 1 >= st->bufpos)
 					return PSTATE_MORE;
 				(*pos)++;
 				switch (st->buf[*pos]) {
-				case '~': /* up page (page-up) */
+				case L'~': /* up page (page-up) */
 					return input_up(st,
 					    st->wheight - 1);
 				default:
@@ -578,11 +542,10 @@ input_stateless(struct pstate *st, size_t *pos)
 static enum pstate_res
 input_stateful_search(struct pstate *st)
 {
-	size_t	 	 i,
-			 mbsz;
+	size_t	 	 i;
 	enum pstate_res	 res;
 
-	assert (st->buf[0] == '?' || st->buf[0] == '/');
+	assert (st->buf[0] == L'?' || st->buf[0] == L'/');
 
 	/* Nothing to search for yet... */
 
@@ -591,31 +554,22 @@ input_stateful_search(struct pstate *st)
 
 	/* Toggle forward/backward every time. */
 
-	st->search_rev = st->buf[0] == '?';
+	st->search_rev = st->buf[0] == L'?';
 
 	for (i = 1; i < st->bufpos; i++) {
 		switch (st->buf[i]) {
-		case '\n':
-			search_free(st);
-
+		case L'\n':
 			/*
 			 * End of search query.  Copy over search
 			 * buffer, generate results, and kick to the
 			 * next result (if found).
 			 */
 
-			st->search_buf = strndup(st->buf + 1,
-			    i - 1);
-			if (st->search_buf == NULL)
-				return PSTATE_ERROR;
-			mbsz = mbstowcs(NULL, st->search_buf, 0);
-			if (mbsz == (size_t)-1)
-				return PSTATE_ERROR;
-			st->search_buf_wc = malloc(mbsz + 1);
+			search_free(st);
+			st->buf[i] = L'\0';
+			st->search_buf_wc = wcsdup(st->buf + 1);
 			if (st->search_buf_wc == NULL)
 				return PSTATE_ERROR;
-			mbstowcs(st->search_buf_wc, st->search_buf,
-			    mbsz + 1);
 
 			/* Search for results... */
 
@@ -637,12 +591,11 @@ input_stateful_search(struct pstate *st)
 				return res;
 
 			return input_buf_reset(st, i + 1, res);
-		case '\025': /* erase line */
+		case L'\025': /* erase line */
 			return input_buf_shift(st, i + 1, i,
 			    PSTATE_REDRAW_STATE);
-		case '\b': /* remove from buffer */
+		case L'\b': /* remove from buffer */
 		case 127:
-			/* FIXME: deleting over UTF-8. */
 			return input_buf_shift(st, i + 1, 2,
 			    PSTATE_REDRAW_STATE);
 		default:
@@ -663,10 +616,11 @@ input_stateful_search(struct pstate *st)
 static enum pstate_res
 input_stateful_ranged(struct pstate *st)
 {
-	char	 nbuf[32]; /* "count" buffer */
-	size_t	 sz, i;
+	size_t		 sz, i;
+	wchar_t		*ep;
+	unsigned long	 ulval;
 
-	assert(isdigit((unsigned char)st->buf[0]));
+	assert(iswdigit((wint_t)st->buf[0]));
 
 	/*
 	 * A COUNT number prior to some of the anvigation commands will
@@ -674,33 +628,30 @@ input_stateful_ranged(struct pstate *st)
 	 */
 
 	if (st->bufpos == 1 ||
-	    isdigit((unsigned char)st->buf[st->bufpos - 1])) {
-		/* Drop overly-large number. */
-		if (st->bufpos >= sizeof(nbuf) - 1)
-			st->bufpos = 0;
+	    iswdigit((wint_t)st->buf[st->bufpos - 1]))
 		return PSTATE_REDRAW_STATE;
-	}
 	
-	/* Format the count w/o the command. */
+	/*
+	 * Format the count w/o the command.
+	 * Let overly-large numbers just saturate.
+	 */
 
-	for (i = 0; i < st->bufpos; i++)
-		if (!isdigit((unsigned char)st->buf[i]))
-			break;
-
-	assert(i < sizeof(nbuf));
-	memcpy(nbuf, st->buf, i);
-	nbuf[i] = '\0';
-	sz = strtonum(nbuf, 0, INT_MAX, NULL);
+	ulval = wcstoul(st->buf, &ep, 10);
+	sz = (errno == ERANGE && ulval == ULONG_MAX) ?
+		SIZE_MAX : (size_t)ulval;
+	assert(*ep != L'\0');
+	assert(ep > st->buf);
+	i = (size_t)(ep - st->buf);
 
 	/* Process the command. */
 
 	switch (st->buf[i]) {
-	case '\b': /* remove from buffer */
+	case L'\b': /* remove from buffer */
 	case 127:
 		return input_buf_shift(st, i + 1, 2,
 		    PSTATE_REDRAW_STATE);
-	case '\004': /* scroll down */
-	case 'd':
+	case L'\004': /* scroll down */
+	case L'd':
 		if (sz == 0 && st->custom_jump == 0)
 			sz = st->wheight / 2;
 		else if (sz == 0)
@@ -708,15 +659,15 @@ input_stateful_ranged(struct pstate *st)
 		else
 			st->custom_jump = sz;
 		/* FALLTHROUGH */
-	case ' ': /* scroll down */
-	case '\n':
-	case 'e':
-	case '\006':
-	case 'f':
-	case 'j':
+	case L' ': /* scroll down */
+	case L'\n':
+	case L'e':
+	case L'\006':
+	case L'f':
+	case L'j':
 		return input_buf_reset(st, i + 1,
 		    input_down(st, sz == 0 ? 1 : sz));
-	case 'u':
+	case L'u':
 		if (sz == 0 && st->custom_jump == 0)
 			sz = st->wheight / 2;
 		else if (sz == 0)
@@ -724,27 +675,27 @@ input_stateful_ranged(struct pstate *st)
 		else
 			st->custom_jump = sz;
 		/* FALLTHROUGH */
-	case '\002':
-	case 'b':
-	case 'k':
+	case L'\002':
+	case L'b':
+	case L'k':
 		return input_buf_reset(st, i + 1,
 		    input_up(st, sz == 0 ? 1 : sz));
-	case 'G': /* go to specific index */
-	case 'g':
+	case L'G': /* go to specific index */
+	case L'g':
 		st->linepos = sz < 2 ? 0 : sz - 1;
 		return input_buf_reset(st, i + 1, PSTATE_REDRAW);
-	case '\033':
+	case L'\033':
 		if (i + 2 > st->bufpos)
 			return PSTATE_MORE;
 		switch (st->buf[i + 1]) {
-		case '[':
+		case L'[':
 			if (i + 3 > st->bufpos)
 				return PSTATE_MORE;
 			switch (st->buf[i + 2]) {
-			case 'B': /* page down */
+			case L'B': /* page down */
 				return input_buf_reset(st,
 				    i + 3, input_down(st, sz));
-			case 'A': /* page up */
+			case L'A': /* page up */
 				return input_buf_reset(st,
 				    i + 3, input_up(st, sz));
 			default:
@@ -769,10 +720,10 @@ input_stateful_ranged(struct pstate *st)
 static enum pstate_res
 input_stateful(struct pstate *st)
 {
-	assert(st->buf[0] == '?' || st->buf[0] == '/' ||
-	    isdigit((unsigned char)st->buf[0]));
+	assert(st->buf[0] == L'?' || st->buf[0] == L'/' ||
+	    iswdigit((wint_t)st->buf[0]));
 
-	if (st->buf[0] == '?' || st->buf[0] == '/')
+	if (st->buf[0] == L'?' || st->buf[0] == L'/')
 		return input_stateful_search(st);
 
 	return input_stateful_ranged(st);
@@ -788,7 +739,8 @@ static enum pstate_res
 input(struct pstate *st)
 {
 	char		 buf[32]; /* read buffer */
-	size_t		 i;
+	size_t		 i,
+			 mbsz; /* wide-character elements stored */
 	enum pstate_res	 res, /* stateless result (accumulative) */
 			 nres; /* temporary result */
 	ssize_t		 ssz; /* size read from stdin */
@@ -796,20 +748,43 @@ input(struct pstate *st)
 
 	/* Read a fixed buffer and copy into the command buffer. */
 
-	if ((ssz = read(STDIN_FILENO, buf, 1)) < 0)
+	if ((ssz = read(STDIN_FILENO, buf, sizeof(buf))) < 0)
 		return PSTATE_ERROR;
 	else if (ssz == 0)
 		return PSTATE_CONTINUE;
 
-	if (st->bufpos + ssz > st->bufsz) {
-		p = realloc(st->buf, st->bufpos + ssz);
+	/*
+	 * Stash the buffer into a NUL-terminated  multi-byte buffer
+	 * array, then convert into wide character.  If the multi-byte
+	 * array doesn't convert (in-sequence), then keep reading.
+	 */
+
+	if (st->rawbufpos + ssz + 1 > st->rawbufsz) {
+		st->rawbufsz = st->rawbufpos + ssz + 1;
+		if ((p = realloc(st->rawbuf, st->rawbufsz)) == NULL)
+			return PSTATE_ERROR;
+		st->rawbuf = p;
+	}
+	memcpy(&st->rawbuf[st->rawbufpos], buf, ssz);
+	st->rawbufpos += ssz;
+	st->rawbuf[st->rawbufpos] = '\0';
+
+	if (st->bufpos + st->rawbufpos > st->bufsz) {
+		st->bufsz = st->bufpos + st->rawbufpos;
+		p = reallocarray(st->buf, st->bufsz, sizeof(wchar_t));
 		if (p == NULL)
 			return PSTATE_ERROR;
-		st->bufsz = st->bufpos + ssz;
 		st->buf = p;
 	}
-	memcpy(&st->buf[st->bufpos], buf, ssz);
-	st->bufpos += ssz;
+	mbsz = mbstowcs(&st->buf[st->bufpos], st->rawbuf,
+	    st->bufsz - st->bufpos);
+	if (mbsz == (size_t)-1)
+		return PSTATE_MORE;
+
+	/* Success: the buffer is now wide-character clean. */
+
+	st->rawbufpos = 0;
+	st->bufpos += mbsz;
 
 	/* Clear any existing search result messages. */
 
@@ -824,8 +799,8 @@ input(struct pstate *st)
 
 	res = PSTATE_CONTINUE;
 	for (i = 0; i < st->bufpos; i++) {
-		if (st->buf[i] == '?' || st->buf[0] == '/' ||
-		    isdigit((unsigned char)st->buf[i]))
+		if (st->buf[i] == L'?' || st->buf[0] == L'/' ||
+		    iswdigit((wint_t)st->buf[i]))
 			break;
 		switch ((nres = input_stateless(st, &i))) {
 		case PSTATE_MORE:
@@ -949,6 +924,33 @@ format_puts(struct pstate *st, char **status, size_t *statussz,
  * on failure.
  */
 static void
+format_putwchar(struct pstate *st, char **status, size_t *statussz,
+    size_t *statuspos, size_t *visible, wchar_t c)
+{
+	char	 nbuf[MB_CUR_MAX];
+	size_t	 nwidth;
+	int	 sz;
+
+	if ((nwidth = wcwidth(c)) == (size_t)-1)
+		return;
+	if ((sz = wctomb(nbuf, c)) <= 0)
+		return;
+
+	if (*visible + nwidth >= st->width)
+		return;
+	if (!format_grow(status, *statuspos, sz + 1, statussz))
+		return;
+	memcpy(&(*status)[*statuspos], nbuf, sz);
+	*statuspos += sz;
+	(*status)[*statuspos] = '\0';
+	(*visible) += nwidth;
+}
+
+/*
+ * Put a single character into the format string buffer.  Does nothing
+ * on failure.
+ */
+static void
 format_putchar(struct pstate *st, char **status, size_t *statussz,
     size_t *statuspos, size_t *visible, char c)
 {
@@ -965,125 +967,205 @@ format_putchar(struct pstate *st, char **status, size_t *statussz,
 /*
  * Format a line using built-in formatters and place it into the
  * unterminated "status" buffer. Return the number of bytes in the
- * status string.
+ * status string.  TODO: "fmt" should be wchar_t, else having UTF-8 or
+ * whatever bytes in it will mess us up.
  */
 static size_t
 format_line(struct pstate *st, const char *fmt, char **status,
     size_t *statussz)
 {
 	char		 nbuf[32]; /* buffer for number formatting */
+	char		*input = NULL; /* buffer for user input */
 	const char	*cp; /* position in "fmt" */
 	size_t		 pos = 0, /* position in "status" */
-			 visible = 0, /* visible chars in "status" */
+			 vis = 0, /* visible chars in "status" */
+			 inputsz = 0, /* size of "input" */
+			 inputpos = 0, /* position in "input" */
+			 inputvis = 0, /* visible chars in "input" */
+			 inputstart, /* start position in "input" */
 			 i, j,
 			 spanlen, /* computed span length */
 			 sz, /* bytes remaining in "cp" */
-			 spans = 0; /* number of spans */
+			 inputs = 0, /* number of $input */
+			 spans = 0; /* number of $span */
 
 	assert(fmt != NULL);
 	cp = fmt;
 	sz = strlen(fmt);
 
-	/*
-	 * Start with replacing all fields that contain content.
-	 * FIXME: do this smarter.  For example, $input should get a
-	 * minimum of 16 characters regardless, as it's the most
-	 * important.  Then comes the user message.  Then come the
-	 * remainder.
-	 */
+	/* Start with replacing fields with inflexible content. */
 
 	while (*cp != '\0') {
 		assert(sz > 0);
 		if (*cp != '$') {
+			/* TODO: ANSI escape. */
 			format_putchar(st, status, statussz, &pos,
-			    &visible, *cp++);
+			    &vis, *cp++);
 			sz--;
 			continue;
 		}
 		if (format_eq(&cp, &sz, "$input", 6)) {
-			if (st->bufpos == 0 ||
-			    (st->buf[0] != '/' && st->buf[0] != '?'))
-				format_putchar(st, status,
-				    statussz, &pos, &visible, ':');
-
-			for (i = 0; i < st->bufpos; i++) {
-				/* Escape the escape. */
-				if ((unsigned char)st->buf[i] <= '\033') {
-					format_putchar(st, status,
-					    statussz, &pos,
-					    &visible, '^');
-					format_putchar(st, status,
-					    statussz, &pos,
-					    &visible, '@' + st->buf[i]);
-				} else
-					format_putchar(st, status,
-					    statussz, &pos,
-					    &visible, st->buf[i]);
-			}
+			inputs++;
 			format_putchar(st, status, statussz, &pos,
-			    &visible, '_');
+			    &vis, 3);
 			continue;
 		} else if (format_eq(&cp, &sz, "$usermessage", 12)) {
 			if (st->usermessage == NULL)
 				continue;
 			format_puts(st, status, statussz, &pos,
-			    &visible, st->usermessage);
+			    &vis, st->usermessage);
 			continue;
 		} else if (format_eq(&cp, &sz, "$current", 8)) {
 			snprintf(nbuf, sizeof(nbuf), "%zu",
 			    st->linepos + 1);
 			format_puts(st, status, statussz, &pos,
-			    &visible, nbuf);
+			    &vis, nbuf);
 			continue;
 		} else if (format_eq(&cp, &sz, "$total", 6)) {
 			snprintf(nbuf, sizeof(nbuf), "%zu",
 			    st->linesz);
 			format_puts(st, status, statussz, &pos,
-			    &visible, nbuf);
+			    &vis, nbuf);
 			continue;
 		} else if (format_eq(&cp, &sz, "$percent", 8)) {
 			snprintf(nbuf, sizeof(nbuf), "%zu%%",
 			    (size_t)((st->linepos + st->wheight) /
 				    (double)st->linesz * 100.0));
 			format_puts(st, status, statussz, &pos,
-			    &visible, nbuf);
+			    &vis, nbuf);
 			continue;
-		} else if (sz >= 5 && strncmp(cp, "$span", 5) == 0)
+		} else if (format_eq(&cp, &sz, "$span", 5)) {
 			spans++;
+			format_putchar(st, status, statussz, &pos,
+			    &vis, '\t');
+			continue;
+		}
+		format_putchar(st, status, statussz, &pos, &vis, *cp++);
+	}
 
-		format_putchar(st, status, statussz, &pos, &visible,
-		    *cp++);
+	/* Inputs are variable-length. */
+
+	if (inputs > 0) {
+		/*
+		 * The full visible length available for each input string.
+		 * Give ourselves a minimum of three columns: the
+		 * prompt, a value, and an ellipsis.
+		 */
+
+		assert(vis >= inputs);
+		spanlen = (vis + inputs >= st->width) ? 1 :
+		    (st->width - (vis + inputs)) / inputs;
+		if (spanlen <= 4)
+			spanlen = 4;
+
+		/*
+		 * Starting at the end of the buffer, count visible
+		 * spaces backward until we reach the maximum number
+		 * that we can show.  For search queries, ignore the
+		 * prompt value at the beginning: we'll add this in
+		 * ourselves.
+		 */
+
+		inputstart = 1;
+		if (st->bufpos == 0 ||
+		    (st->buf[0] != L'/' && st->buf[0] != L'?'))
+			inputstart = 0;
+
+		for (j = 1, i = st->bufpos; i > inputstart; i--) {
+			/* Make room for escaped escape. */
+			if (st->buf[i - 1] <= L'\033')
+				sz = 2;
+			else
+				sz = wcwidth(st->buf[i - 1]);
+			/* Account for ellipis. */
+			if (j + sz >= spanlen - 1)
+				break;
+			j += sz;
+		}
+
+		/* Start with the prompt. */
+
+		if (st->bufpos == 0 ||
+		    (st->buf[0] != L'/' && st->buf[0] != L'?'))
+			format_putchar(st, &input, &inputsz,
+			    &inputpos, &inputvis, ':');
+		else
+			format_putchar(st, &input, &inputsz,
+			    &inputpos, &inputvis, st->buf[0]);
+
+		/* If we're not showing the full buffer, ellipsis. */
+
+		if (i > inputstart)
+			format_putwchar(st, &input, &inputsz,
+			    &inputpos, &inputvis, L'\u2026');
+
+		for ( ; i < st->bufpos; i++) {
+			/* Escape the escape. */
+			if ((wint_t)st->buf[i] <= L'\033') {
+				format_putchar(st, &input,
+				    &inputsz, &inputpos,
+				    &inputvis, '@' + st->buf[i]);
+				format_putchar(st, &input,
+				    &inputsz, &inputpos,
+				    &inputvis, '^');
+			} else
+				format_putwchar(st, &input,
+				    &inputsz, &inputpos,
+				    &inputvis, st->buf[i]);
+		}
+
+		/* Splice the input into the buffer. */
+
+		for (i = 0; inputs > 0 && i < pos; )
+			if ((*status)[i] == 3) {
+				format_grow(status, pos, inputpos, statussz);
+				memmove(&(*status)[i + inputpos],
+				    &(*status)[i + 1], pos - (i + 1));
+				pos--;
+				memcpy(&(*status)[i], input, inputpos);
+				i += inputpos;
+				pos += inputpos;
+				vis += inputvis;
+				inputs--;
+			} else
+				i++;
 	}
 
 	/*
 	 * Fill in the spans: divide up the remaining space, then
-	 * distribute it to each span entry.
-	 * TODO: remainder in last span.
-	 * FIXME: if the buffer isn't big enough, it won't write the
-	 * full "$span" text over, so this will have a partial string
-	 * only.
+	 * distribute it to each span entry.  A span should have at
+	 * least one column. TODO: remainder in last span.
 	 */
 
 	if (spans > 0) {
-		assert(visible >= 5 * spans);
-		spanlen = (st->width - visible + (5 * spans)) / spans;
+		/*
+		 * The remaining visible length available for spans.
+		 * Give ourselves a minimum of one columns. 
+		 */
+
+		assert(vis >= spans);
+		spanlen = (vis + spans >= st->width) ? 1 :
+		    (st->width - (vis + spans)) / spans;
+
+		/* Splice the span into the buffer. */
+
 		for (i = 0; spans > 0 && i < pos; ) {
-			if ((*status)[i] == '$' &&
-			    strncmp(&(*status)[i], "$span", 5) == 0) {
+			if ((*status)[i] == '\t') {
 				format_grow(status, pos, spanlen, statussz);
 				memmove(&(*status)[i + spanlen],
-				    &(*status)[i + 5], pos - (i + 5));
-				pos -= 5;
+				    &(*status)[i + 1], pos - (i + 1));
+				pos--;
 				for (j = 0; j < spanlen; j++)
 					(*status)[i++] = ' ';
 				pos += spanlen;
-				visible += spanlen;
+				vis += spanlen;
 				spans--;
 			} else
 				i++;
 		}
 	}
 
+	free(input);
 	return pos;
 }
 
@@ -1106,6 +1188,94 @@ window_resize(char **window, size_t *windowsz, size_t nsz)
 	return 1;
 }
 
+/*
+ * Read the formatted manpage, convert to wide-character, and parse out
+ * lines.  The wide-character format is used throughout the pager to
+ * determine (e.g.) column offsets, while the given multibyte format is
+ * used when serialising directly into the window.
+ */
+static int
+read_manpage(const struct libpager *pager, struct pstate *st)
+{
+	void		*p;
+	size_t	 	 sz, i, j, wdatasz;
+	wchar_t		*wdata;
+	const wchar_t	*wcs;
+
+	wdata = pager->process(pager->arg, st->width, &wdatasz);
+	
+	/*
+	 * The buffer must be eoln terminated.
+	 * Strip the trailing newlines, leaving at least one NUL.
+	 */
+
+	if (wdatasz == 0 || wdata[wdatasz - 1] != L'\n')
+		return 0;
+	while (wdatasz > 0 && wdata[wdatasz - 1] == L'\n')
+		wdata[--wdatasz] = L'\0';
+	if (wdatasz == 0)
+		return 0;
+
+	/*
+	 * Convert into char.  The wide-character buffer is not
+	 * guaranteed to be NUL terminated.
+	 */
+
+	wcs = wdata;
+	sz = wcsnrtombs(NULL, &wcs, wdatasz, 0, NULL);
+	if (sz == (size_t)-1)
+		return 0;
+	if (sz + 1 > st->datasz) {
+		st->datasz = sz + 1;
+		/* NUL termination. */
+		if ((p = realloc(st->data, st->datasz)) == NULL)
+			return 0;
+		st->data = p;
+	}
+	wcs = wdata;
+	/* This will NUL terminate. */
+	sz = wcsnrtombs(st->data, &wcs, wdatasz, st->datasz, NULL);
+	if (sz == (size_t)-1)
+		return 0;
+
+	/*
+	 * Assign into lines.  The "lines" pointers are directly into
+	 * the unmodified source, while "wlines" are NUL terminated.
+	 */
+
+	for (st->linesz = 1, i = 0; i < sz; i++)
+		if (st->data[i] == '\n')
+			st->linesz++;
+	p = reallocarray(st->lines, st->linesz, sizeof(char *));
+	if (p == NULL)
+		return 0;
+	st->lines = p;
+	p = reallocarray(st->wlines, st->linesz, sizeof(wchar_t *));
+	if (p == NULL)
+		return 0;
+	st->wlines = p;
+	st->lines[0] = st->data;
+	for (i = 0, j = 1; i < sz; i++) {
+		if (st->data[i] != '\n')
+			continue;
+		assert(j < st->linesz);
+		st->lines[j++] = &st->data[i + 1];
+	}
+
+	/* NUL-terminate wlines. */
+
+	st->wlines[0] = wdata;
+	for (i = 0, j = 1; i < wdatasz; i++) {
+		if (wdata[i] != L'\n')
+			continue;
+		assert(j < st->linesz);
+		wdata[i] = L'\0';
+		st->wlines[j++] = &wdata[i + 1];
+	}
+
+	return 1;
+}
+
 int
 libpager_run(const struct libpager *pager, const char *header,
     const char *footer)
@@ -1120,9 +1290,8 @@ libpager_run(const struct libpager *pager, const char *header,
 			  mask; /* unblocked mask */
 	char		 *window = NULL; /* window buffer */
 	char		 *highlight = NULL;
-	void		 *p;
 	ssize_t		  ssz;
-	size_t		  i, j, sz, nsz,
+	size_t		  sz, nsz,
 			  oldwidth = 0, /* width in last draw */
 			  oldheight = 0, /* heigth in last draw */
 			  windowsz = 0, /* byte size of window */
@@ -1197,43 +1366,26 @@ libpager_run(const struct libpager *pager, const char *header,
 	for (;;) {
 		if (redraw) {
 			/*
-			 * If the width of the terminal has changed (or
-			 * just been initialised), regenerate the
-			 * content into the requested width, then index
-			 * into a line buffer.
+			 * If the dimensions of the terminal have
+			 * changed (or just been initialised), redraw
+			 * everything.
 			 */
 
 			if (oldwidth != st.width ||
 			    oldheight != st.height)
 				redraw = 2;
 
-			if (oldwidth != st.width) {
-				st.data = pager->process(pager->arg,
-				    st.width, &st.datasz);
-				if (st.datasz == 0)
-					goto err;
-				st.linesz = 1;
-				for (i = 0; i < st.datasz; i++)
-					if (st.data[i] == '\n')
-						st.linesz++;
-				p = reallocarray(st.lines, st.linesz,
-				    sizeof(char *));
-				if (p == NULL)
-					goto err;
-				st.lines = p;
-				st.lines[0] = st.data;
-				for (i = 0, j = 1; i < st.datasz; i++) {
-					if (st.data[i] != '\n')
-						continue;
-					assert(j < st.linesz);
-					st.lines[j++] = &st.data[i + 1];
-				}
+			/*
+			 * If the width has changed, reflow content and
+			 * update search locations.  FIXME: this can be
+			 * optimised if the window size has grown and
+			 * we're at the maximum of displayed columns.
+			 */
 
-				/* Remember to update search! */
-
-				if (search_text(&st) == PSTATE_ERROR)
-					goto err;
-			}
+			if (oldwidth != st.width &&
+			    (!read_manpage(pager, &st) ||
+			     search_text(&st) == PSTATE_ERROR))
+				goto err;
 
 			oldwidth = st.width;
 			oldheight = st.height;
@@ -1287,28 +1439,19 @@ libpager_run(const struct libpager *pager, const char *header,
 				}
 
 				/*
-				 * ASIDE: clipping and recovering
-				 * clipped text.  I wanted to have a
-				 * left-shift move the pager to the
-				 * right and show clipped text.  It's
-				 * possible to left-shift with the
-				 * following sequence after each line
-				 * (but before the newline):
+				 * TODO: clipping and recovering clipped
+				 * text.  I originally wanted to copy in
+				 * each line, with the left-shift ANSI
+				 * escape beforehand, to left-shift then
+				 * clip.  However, the terminal clips,
+				 * then left-ships.  No good.  In order
+				 * to recover clipped text, the only
+				 * thing to do is manually step through
+				 * each line and count visible
+				 * characters that way.  PITA.
 				 *
-				 * "\033[1G\033[20P" (shift "20" glyphs)
-				 *
-				 * However, the clipped region CANNOT be
-				 * recovered like this: it's gone.
-				 *
-				 * I tried combinations of wrapping and
-				 * line clearing, but these don't work:
-				 * the line is cleared *after* the wrap,
-				 * so it would only clear the last
-				 * wrapped line.
-				 *
-				 * The only elegant way to do this is to
-				 * manually step through the SGR and
-				 * UTF-8 and count characters.
+				 * Until then, directly copy in the
+				 * lines from the window to display.
 				 */
 
 				sz = curheight == st.linesz ?
@@ -1431,10 +1574,13 @@ out_raw: /* Jump here if not resetting the alternate buffer. */
 out_init: /* Jump here if the terminal state was not changed. */
 
 	free(st.lines);
+	free(st.wlines);
 	free(st.buf);
+	free(st.rawbuf);
 	search_free(&st);
 	search_res_free(&st);
 	free(st.usermessage);
+	free(st.data);
 	free(highlight);
 	free(headbuf);
 	free(footbuf);

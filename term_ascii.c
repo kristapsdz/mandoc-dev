@@ -96,25 +96,28 @@ struct	termp_ascii {
 };
 
 /*
- * Output an ANSI escape to the terminal.  Since ANSI escapes can
- * confuse fwprintf, directly output to fputs().
+ * Output an ANSI escape to the terminal.  This will never contain any
+ * non-ASCII characters.
  */
 static void
 put_escape(struct termp *p, const char *str)
 {
+#if HAVE_WCHAR
+	(void)fwprintf(p->out, L"%s", str);
+#else
 	(void)fputs(str, p->out);
+#endif
 }
 
 /*
- * Output a character code to the terminal, either after testing for
- * wide character support (if compiled in) or directly.
+ * Output a character code to the terminal.
+ * This must accept wide-character representations.
  */
 static void
 put_char(struct termp *p, uint32_t ch)
 {
 #if HAVE_WCHAR
-	fputwc((wchar_t)ch, p->out);
-
+	(void)fputwc((wchar_t)ch, p->out);
 #else
 	(void)fputc((int)ch, p->out);
 #endif /* HAVE_WCHAR */
@@ -428,10 +431,6 @@ ascii_init(FILE *out, enum termenc enc, const struct manoutput *outopts)
 			p->enc = TERMENC_UTF8;
 			p->getwidth = locale_getwidth;
 		}
-
- 		/* The open_memstream() version will fail. */
- 
- 		fwide(p->out, 1);
 	}
 #endif /* HAVE_WCHAR */
  

@@ -46,6 +46,9 @@
 #include <termios.h>
 #include <time.h>
 #include <unistd.h>
+#if HAVE_WCHAR
+#include <wchar.h>
+#endif
 
 #include "mandoc_aux.h"
 #include "mandoc.h"
@@ -96,7 +99,7 @@ struct	outstate {
 	int		  wstop;	/* stop after a file with a warning */
 	int		  had_output;	/* Some output was generated. */
 	enum outt	  outtype;	/* which output to use */
-	char		 *memstream;	/* memstream opt backing "out" */
+	wchar_t		 *memstream;	/* memstream opt backing "out" */
 	size_t		  memstream_size; /* memstream opt backing "out" */
 	FILE		 *out;		/* output for terminal backends */
 };
@@ -142,7 +145,7 @@ static	int		  resolve_manpages(const struct mansearch *,
 				struct manpage **, size_t *, enum outmode,
 				int, char *[], const struct manconf *);
 static	void		  parse_and_output(struct process *, size_t);
-static	const char	 *parse_and_output_libpager(void *, size_t, size_t *);
+static	wchar_t		 *parse_and_output_libpager(void *, size_t, size_t *);
 
 static	const int sec_prios[] = {1, 4, 5, 8, 6, 3, 7, 2, 9};
 static	char		  help_arg[] = "help";
@@ -540,7 +543,7 @@ main(int argc, char *argv[])
 		    outst.outtype == OUTT_HTML ? ".html" : "",
 		    conf.output.tagfilename);
 	} else if (outst.use_pager < 0) {
-		outst.out = open_memstream(&outst.memstream,
+		outst.out = open_wmemstream(&outst.memstream,
 		    &outst.memstream_size);
 		if (outst.out == NULL) {
 			mandoc_msg(MANDOCERR_OPEN_MEMSTREAM, 0, 0,
@@ -1398,11 +1401,11 @@ parse_and_output(struct process *p, size_t width)
 	outdata_free(p->outst);
 }
 
-static const char *
+static wchar_t *
 parse_and_output_libpager(void *arg, size_t width, size_t *size)
 {
 	struct process	*p = arg;
-	const char	*cp;
+	wchar_t		*cp;
 
 	/* Clear whatever's currently in the buffer. */
 
@@ -1412,6 +1415,7 @@ parse_and_output_libpager(void *arg, size_t width, size_t *size)
 	/* Parse into the buffer, then flush. */
 
 	parse_and_output(p, width);
+	fputwc(L'\n', p->outst->out);
 	fflush(p->outst->out);
 
 	cp = p->outst->memstream;
