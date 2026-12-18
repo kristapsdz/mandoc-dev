@@ -65,7 +65,8 @@ struct pstate {
 	const wchar_t	**wlines; /* NUL-terminated line index in wdata */
 	size_t		  linesz; /* number of lines */
 	char	 	 *data; /* manpage buffer */
-	size_t		  datasz; /* length of data */
+	size_t		  datasz; /* current length of data */
+	size_t		  datamaxsz; /* maximum length of data */
 	wchar_t		 *search_buf_wc; /* wchar of search buffer */
 	size_t		 *search_res; /* search results or NULL */
 	size_t		  search_ressz; /* length of search_res */
@@ -261,7 +262,7 @@ search_text(struct pstate *st)
 	/* Search through all lines looking for a single match. */
 
 	for (i = 0; i < st->linesz - 1; i++) {
-		if (wcswcs(st->wlines[i], st->search_buf_wc) == NULL)
+		if (wcsstr(st->wlines[i], st->search_buf_wc) == NULL)
 			continue;
 		p = reallocarray(st->search_res, st->search_ressz + 1,
 		    sizeof(size_t));
@@ -1198,7 +1199,7 @@ static int
 read_manpage(const struct libpager *pager, struct pstate *st)
 {
 	void		*p;
-	size_t	 	 sz, i, j, wdatasz;
+	size_t	 	 i, j, wdatasz;
 	wchar_t		*wdata;
 	const wchar_t	*wcs;
 
@@ -1217,25 +1218,25 @@ read_manpage(const struct libpager *pager, struct pstate *st)
 		return 0;
 
 	/*
-	 * Convert into char.  The wide-character buffer is not
-	 * guaranteed to be NUL terminated.
+	 * Convert into char.  The wide-character buffer is guaranteed
+	 * to be NUL terminated.
 	 */
 
 	wcs = wdata;
-	sz = wcsnrtombs(NULL, &wcs, wdatasz, 0, NULL);
-	if (sz == (size_t)-1)
+	st->datasz = wcsnrtombs(NULL, &wcs, wdatasz, 0, NULL);
+	if (st->datasz == (size_t)-1)
 		return 0;
-	if (sz + 1 > st->datasz) {
-		st->datasz = sz + 1;
-		/* NUL termination. */
-		if ((p = realloc(st->data, st->datasz)) == NULL)
+	/* Make room for NUL... */
+	if (++st->datasz > st->datamaxsz) {
+		st->datamaxsz = st->datasz;
+		if ((p = realloc(st->data, st->datamaxsz)) == NULL)
 			return 0;
 		st->data = p;
 	}
 	wcs = wdata;
 	/* This will NUL terminate. */
-	sz = wcsnrtombs(st->data, &wcs, wdatasz, st->datasz, NULL);
-	if (sz == (size_t)-1)
+	if (wcsnrtombs(st->data, &wcs, wdatasz, st->datasz, NULL) ==
+	    (size_t)-1)
 		return 0;
 
 	/*
@@ -1243,7 +1244,7 @@ read_manpage(const struct libpager *pager, struct pstate *st)
 	 * the unmodified source, while "wlines" are NUL terminated.
 	 */
 
-	for (st->linesz = 1, i = 0; i < sz; i++)
+	for (st->linesz = 1, i = 0; i < st->datasz; i++)
 		if (st->data[i] == '\n')
 			st->linesz++;
 	p = reallocarray(st->lines, st->linesz, sizeof(char *));
@@ -1255,7 +1256,7 @@ read_manpage(const struct libpager *pager, struct pstate *st)
 		return 0;
 	st->wlines = p;
 	st->lines[0] = st->data;
-	for (i = 0, j = 1; i < sz; i++) {
+	for (i = 0, j = 1; i < st->datasz; i++) {
 		if (st->data[i] != '\n')
 			continue;
 		assert(j < st->linesz);
