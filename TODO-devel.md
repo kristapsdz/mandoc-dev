@@ -1,8 +1,3 @@
-# Rendering
-
-- For reasons unknown, the isascii(3) et al. manpages always renders
-  funny around the word isspace(3).
-
 # General
 
 - Pager shouldn't build/run at all without wchar\_t.

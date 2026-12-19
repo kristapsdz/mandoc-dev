@@ -314,6 +314,7 @@ static uint32_t
 term_cntrl_open(struct termp *p)
 {
 	const char	*cp;
+	size_t		 sz;
 	uint32_t	 bits = 0;
 
 	if (p->url != NULL)
@@ -334,14 +335,18 @@ term_cntrl_open(struct termp *p)
 	}
 
 	if (p->url != NULL) {
+		sz = strlen(p->url);
+		assert(sz > 0);
+		/* Allocate space for link and ending. */
+		if (p->col + sz + 1 >= p->tcol->maxcols)
+			adjbuf(p->tcol, p->col + sz + 1);
+
 		for (cp = p->url; *cp != '\0'; cp++) {
 			p->tcol->buf[p->col] = *cp;
 			p->tcol->buf[p->col++] |=
 			    TERMBIT_SET(TERMBITS_URL);
 		}
 		p->tcol->lastcol = p->col;
-		if (p->col + 1 >= p->tcol->maxcols)
-			adjbuf(p->tcol, p->col + 1);
 		p->tcol->buf[p->col++] = TERMBIT_SET(TERMBITS_URL_END);
 		p->tcol->lastcol = p->col;
 	}
