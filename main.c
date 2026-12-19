@@ -1412,7 +1412,7 @@ parse_and_output_libpager(void *arg, size_t width, size_t *size)
 	/* Parse into the buffer, then flush. */
 
 	parse_and_output(p, width);
-	fputwc(L'\n', p->outst->out);
+	fputc('\n', p->outst->out);
 	fflush(p->outst->out);
 
 	cp = p->outst->memstream;

@@ -102,25 +102,38 @@ struct	termp_ascii {
 static void
 put_escape(struct termp *p, const char *str)
 {
-#if HAVE_WCHAR
-	(void)fwprintf(p->out, L"%s", str);
-#else
 	(void)fputs(str, p->out);
-#endif
 }
 
 /*
- * Output a character code to the terminal.
- * This must accept wide-character representations.
+ * Output a character code to the terminal.  The "ch" may be a non-ASCII
+ * character requiring conversion.
  */
 static void
 put_char(struct termp *p, uint32_t ch)
 {
 #if HAVE_WCHAR
-	(void)fputwc((wchar_t)ch, p->out);
-#else
-	(void)fputc((int)ch, p->out);
+	if (ch > 127) {
+		char buf[MB_CUR_MAX + 1];
+		size_t b;
+
+		/*
+		 * Why this ridiculous dance?  The output stream p->out may
+		 * have been opened with open_memstream(), which doesn't accept
+		 * wide-character fputwc() here (you can't change
+		 * open_memstream into wide-character aligned, and
+		 * open_wmemstream is buggy EVERYWHERE).  So convert here to
+		 * multi-byte and pass to the byte-oriented output.
+		 */
+
+		if ((b = wctomb(buf, ch)) > 0) {
+			buf[b] = '\0';
+			(void)fputs(buf, p->out);
+		}
+		return;
+	}
 #endif /* HAVE_WCHAR */
+	(void)fputc(ch, p->out);
 }
 
 /*
