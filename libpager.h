@@ -16,7 +16,7 @@
 #ifndef LIBPAGER_H
 #define LIBPAGER_H
 
-typedef wchar_t *(*libpager_process)(void *ptr, size_t, size_t *);
+typedef char *(*libpager_process)(void *ptr, size_t, size_t *);
 
 struct libpager {
 	void			*arg;

@@ -64,9 +64,10 @@ struct pstate {
 	const char	**lines; /* raw line index in data */
 	const wchar_t	**wlines; /* NUL-terminated line index in wdata */
 	size_t		  linesz; /* number of lines */
-	char	 	 *data; /* manpage buffer */
-	size_t		  datasz; /* current length of data */
-	size_t		  datamaxsz; /* maximum length of data */
+	const char	 *data; /* manpage buffer */
+	const char	 *enddata; /* end of manpage buffer */
+	wchar_t		 *wdata; /* manpager buffer (wide character) */
+	size_t		  wdatamaxsz; /* maximum length of data */
 	wchar_t		 *search_buf_wc; /* wchar of search buffer */
 	size_t		 *search_res; /* search results or NULL */
 	size_t		  search_ressz; /* length of search_res */
@@ -1199,52 +1200,52 @@ static int
 read_manpage(const struct libpager *pager, struct pstate *st)
 {
 	void		*p;
-	size_t	 	 i, j, wdatasz;
-	wchar_t		*wdata;
-	const wchar_t	*wcs;
+	char		*data;
+	size_t	 	 i, j, wdatasz, datasz;
 
-	wdata = pager->process(pager->arg, st->width, &wdatasz);
+	data = pager->process(pager->arg, st->width, &datasz);
 	
 	/*
 	 * The buffer must be eoln terminated.
 	 * Strip the trailing newlines, leaving at least one NUL.
 	 */
 
-	if (wdatasz == 0 || wdata[wdatasz - 1] != L'\n')
+	if (datasz == 0 || data[datasz - 1] != '\n')
 		return 0;
-	while (wdatasz > 0 && wdata[wdatasz - 1] == L'\n')
-		wdata[--wdatasz] = L'\0';
-	if (wdatasz == 0)
+	while (datasz > 0 && data[datasz - 1] == '\n')
+		data[--datasz] = '\0';
+	if (datasz == 0)
 		return 0;
+
+	st->data = data;
+	st->enddata = &st->data[datasz - 1];
 
 	/*
 	 * Convert into char.  The wide-character buffer is guaranteed
 	 * to be NUL terminated.
 	 */
 
-	wcs = wdata;
-	st->datasz = wcsnrtombs(NULL, &wcs, wdatasz, 0, NULL);
-	if (st->datasz == (size_t)-1)
+	if ((wdatasz = mbstowcs(NULL, st->data, 0)) == (size_t)-1)
 		return 0;
 	/* Make room for NUL... */
-	if (++st->datasz > st->datamaxsz) {
-		st->datamaxsz = st->datasz;
-		if ((p = realloc(st->data, st->datamaxsz)) == NULL)
+	if (wdatasz + 1 > st->wdatamaxsz) {
+		st->wdatamaxsz = wdatasz + 1;
+		p = reallocarray(st->wdata, st->wdatamaxsz,
+		    sizeof(wchar_t));
+		if (p == NULL)
 			return 0;
-		st->data = p;
+		st->wdata = p;
 	}
-	wcs = wdata;
-	/* This will NUL terminate. */
-	if (wcsnrtombs(st->data, &wcs, wdatasz, st->datasz, NULL) ==
-	    (size_t)-1)
+	if (mbstowcs(st->wdata, st->data, wdatasz) == (size_t)-1)
 		return 0;
+	st->wdata[wdatasz] = L'\0';
 
 	/*
 	 * Assign into lines.  The "lines" pointers are directly into
 	 * the unmodified source, while "wlines" are NUL terminated.
 	 */
 
-	for (st->linesz = 1, i = 0; i < st->datasz; i++)
+	for (st->linesz = 1, i = 0; i < datasz; i++)
 		if (st->data[i] == '\n')
 			st->linesz++;
 	p = reallocarray(st->lines, st->linesz, sizeof(char *));
@@ -1256,7 +1257,7 @@ read_manpage(const struct libpager *pager, struct pstate *st)
 		return 0;
 	st->wlines = p;
 	st->lines[0] = st->data;
-	for (i = 0, j = 1; i < st->datasz; i++) {
+	for (i = 0, j = 1; i < datasz; i++) {
 		if (st->data[i] != '\n')
 			continue;
 		assert(j < st->linesz);
@@ -1265,13 +1266,13 @@ read_manpage(const struct libpager *pager, struct pstate *st)
 
 	/* NUL-terminate wlines. */
 
-	st->wlines[0] = wdata;
+	st->wlines[0] = st->wdata;
 	for (i = 0, j = 1; i < wdatasz; i++) {
-		if (wdata[i] != L'\n')
+		if (st->wdata[i] != L'\n')
 			continue;
 		assert(j < st->linesz);
-		wdata[i] = L'\0';
-		st->wlines[j++] = &wdata[i + 1];
+		st->wdata[i] = L'\0';
+		st->wlines[j++] = &st->wdata[i + 1];
 	}
 
 	return 1;
@@ -1456,8 +1457,8 @@ libpager_run(const struct libpager *pager, const char *header,
 				 */
 
 				sz = curheight == st.linesz ?
-					&st.data[st.datasz - 1] -
-					 st.lines[st.linepos] :
+					st.enddata -
+					st.lines[st.linepos] :
 					(st.lines[curheight - 1] -
 					 st.lines[st.linepos]) - 1;
 				window_resize(&window, &windowsz,
@@ -1574,6 +1575,7 @@ out_raw: /* Jump here if not resetting the alternate buffer. */
 
 out_init: /* Jump here if the terminal state was not changed. */
 
+	free(st.wdata);
 	free(st.lines);
 	free(st.wlines);
 	free(st.buf);
@@ -1581,7 +1583,6 @@ out_init: /* Jump here if the terminal state was not changed. */
 	search_free(&st);
 	search_res_free(&st);
 	free(st.usermessage);
-	free(st.data);
 	free(highlight);
 	free(headbuf);
 	free(footbuf);
