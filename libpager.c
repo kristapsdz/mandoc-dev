@@ -135,7 +135,7 @@ input_up(struct pstate *st, size_t offset)
 static enum pstate_res
 input_down(struct pstate *st, size_t offset)
 {
-	if (offset == 0 || st->linepos + st->wheight >= st->linesz)
+	if (offset == 0 || st->linepos + st->wheight > st->linesz)
 		return PSTATE_REDRAW_STATE;
 
 	st->linepos += offset;
@@ -262,7 +262,7 @@ search_text(struct pstate *st)
 
 	/* Search through all lines looking for a single match. */
 
-	for (i = 0; i < st->linesz - 1; i++) {
+	for (i = 0; i < st->linesz; i++) {
 		if (wcsstr(st->wlines[i], st->search_buf_wc) == NULL)
 			continue;
 		p = reallocarray(st->search_res, st->search_ressz + 1,
@@ -1218,7 +1218,7 @@ read_manpage(const struct libpager *pager, struct pstate *st)
 		return 0;
 
 	st->data = data;
-	st->enddata = &st->data[datasz - 1];
+	st->enddata = &st->data[datasz];
 
 	/*
 	 * Convert into char.  The wide-character buffer is guaranteed
@@ -1401,14 +1401,12 @@ libpager_run(const struct libpager *pager, const char *header,
 			if (st.linesz < st.wheight) {
 				st.linepos = 0;
 				curheight = st.linesz;
-			} else {
-				if (st.linepos + st.wheight > st.linesz) {
-					st.linepos = st.linesz - st.wheight;
-					curheight = st.linesz;
-				} else {
-					curheight = st.linepos + st.wheight;
-				}
-			}
+			} else if (st.linepos + st.wheight > st.linesz) {
+				st.linepos = (st.linesz + 1) -
+				    st.wheight;
+				curheight = st.linesz + 1;
+			} else
+				curheight = st.linepos + st.wheight;
 
 			/*
 			 * Avoid drawing the full buffer as much as
@@ -1456,9 +1454,9 @@ libpager_run(const struct libpager *pager, const char *header,
 				 * lines from the window to display.
 				 */
 
-				sz = curheight == st.linesz ?
-					st.enddata -
-					st.lines[st.linepos] :
+				sz = curheight > st.linesz ?
+					(st.enddata -
+					 st.lines[st.linepos]) : 
 					(st.lines[curheight - 1] -
 					 st.lines[st.linepos]) - 1;
 				window_resize(&window, &windowsz,
@@ -1483,10 +1481,13 @@ libpager_run(const struct libpager *pager, const char *header,
 				if (ssz < 0)
 					goto err;
 				sz = (size_t)ssz;
-				window_resize(&window, &windowsz,
-				    nsz + sz);
-				memcpy(window + nsz, highlight, sz);
-				nsz += sz;
+				if (sz > 0) {
+					window_resize(&window,
+					    &windowsz, nsz + sz);
+					memcpy(window + nsz, highlight,
+					    sz);
+					nsz += sz;
+				}
 			} else {
 				nsz = 5;
 				window_resize(&window, &windowsz, nsz);
