@@ -34,6 +34,5 @@
    - Jumping sections
 - :commands for searching new manpages, export, etc.
 - For wide terminals, have option of side-header-ish?
-- Intercept SIGTSTP/SIGCONT to save and restore screen
 - Width should respond to man.conf(5) width?
    - Or separate manpager width?

@@ -35,10 +35,12 @@
 #include "libpager.h"
 
 static volatile sig_atomic_t sigwinch;
+static volatile sig_atomic_t sigstop;
 static volatile sig_atomic_t sigterm;
 
 enum pstate_res {
 	PSTATE_ERROR, /* halt: an error happened */
+	PSTATE_SUSPEND, /* suspend process (control-Y) */
 	PSTATE_CONTINUE, /* continue to loop on input (no change) */
 	PSTATE_MORE, /* continue (requires more input, no change) */
 	PSTATE_REDRAW, /* redraw the full window (state change) */
@@ -750,9 +752,11 @@ input(struct pstate *st)
 
 	/* Read a fixed buffer and copy into the command buffer. */
 
-	if ((ssz = read(STDIN_FILENO, buf, sizeof(buf))) < 0)
+	if ((ssz = read(STDIN_FILENO, buf, sizeof(buf))) < 0) {
+		if (errno == EAGAIN)
+			return PSTATE_SUSPEND;
 		return PSTATE_ERROR;
-	else if (ssz == 0)
+	} else if (ssz == 0)
 		return PSTATE_CONTINUE;
 
 	/*
@@ -805,6 +809,7 @@ input(struct pstate *st)
 		    iswdigit((wint_t)st->buf[i]))
 			break;
 		switch ((nres = input_stateless(st, &i))) {
+		case PSTATE_SUSPEND:
 		case PSTATE_MORE:
 		case PSTATE_ERROR:
 		case PSTATE_EXIT:
@@ -864,6 +869,8 @@ handle_signal(int sig)
 {
 	if (sig == SIGWINCH)
 		sigwinch = 1;
+	else if (sig == SIGTSTP)
+		sigstop = 1;
 	else
 		sigterm = 1;
 }
@@ -1278,6 +1285,25 @@ read_manpage(const struct libpager *pager, struct pstate *st)
 	return 1;
 }
 
+/*
+ * Suspend the current pager with SIGSTOP after setting up our terminal
+ * for normal operation, then re-enter pager mode after.  Returns zero
+ * on failure, non-zero on success.
+ */
+static int
+suspend(struct pstate *st)
+{
+	if (write(STDOUT_FILENO, "\033[?1049l\033[?7h\033[?25h", 19) == -1)
+		return 0;
+	disable_raw_mode(st);
+	if (raise(SIGSTOP) == -1)
+		return 0;
+	enable_raw_mode(st);
+	if (write(STDOUT_FILENO, "\033[?7l\033[?25l\033[?1049h", 19) == -1)
+		return 0;
+	return 1;
+}
+
 int
 libpager_run(const struct libpager *pager, const char *header,
     const char *footer)
@@ -1304,7 +1330,7 @@ libpager_run(const struct libpager *pager, const char *header,
 	int		  rc = 0, /* function return */
 			  redraw = 2; /* 0 no, 1 status, 2 full */
 
-	sigwinch = sigterm = 0;
+	sigwinch = sigterm = sigstop = 0;
 
 	/*
 	 * FIXME: if $input isn't specified, put it at the beginning of
@@ -1330,12 +1356,14 @@ libpager_run(const struct libpager *pager, const char *header,
 	sigaction(SIGINT, &sa, NULL);
 	sigaction(SIGTERM, &sa, NULL);
 	sigaction(SIGQUIT, &sa, NULL);
+	sigaction(SIGTSTP, &sa, NULL);
 
 	sigemptyset(&bmask);
 	sigaddset(&bmask, SIGWINCH);
 	sigaddset(&bmask, SIGINT);
 	sigaddset(&bmask, SIGTERM);
 	sigaddset(&bmask, SIGQUIT);
+	sigaddset(&bmask, SIGTSTP);
 
 	sigprocmask(SIG_BLOCK, &bmask, &mask);
 	st.topmargin = header != NULL;
@@ -1522,17 +1550,29 @@ libpager_run(const struct libpager *pager, const char *header,
 				goto err;
 			if (sigterm)
 				goto out;
+			if (sigstop) {
+				if (!suspend(&st))
+					goto err;
+				redraw = 2;
+				sigterm = sigwinch = sigstop = 0;
+				continue;
+			}
 			if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &ws) != -1) {
 				st.width = ws.ws_col;
 				st.height = ws.ws_row;
 				st.wheight = st.height - st.topmargin;
 			}
-			sigterm = sigwinch = 0;
+			sigterm = sigwinch = sigstop = 0;
 			redraw = 2;
 			continue;
 		} 
 
 		switch (input(&st)) {
+		case PSTATE_SUSPEND:
+			if (!suspend(&st))
+				goto err;
+			redraw = 2;
+			break;
 		case PSTATE_ERROR:
 			goto err;
 		case PSTATE_EXIT:
