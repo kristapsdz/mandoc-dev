@@ -963,14 +963,15 @@ static void
 format_putchar(struct pstate *st, char **status, size_t *statussz,
     size_t *statuspos, size_t *visible, char c)
 {
-	if (*visible + 1 >= st->width)
+	if (visible != NULL && *visible + 1 >= st->width)
 		return;
 	if (!format_grow(status, *statuspos, 2, statussz))
 		return;
 	(*status)[*statuspos] = c;
 	(*status)[*statuspos + 1] = '\0';
 	(*statuspos)++;
-	(*visible)++;
+	if (visible != NULL)
+		(*visible)++;
 }
 
 /*
@@ -1001,7 +1002,7 @@ format_line(struct pstate *st, const char *fmt, char **status,
 	assert(fmt != NULL);
 	cp = fmt;
 	sz = strlen(fmt);
-
+	
 	/* Start with replacing fields with inflexible content. */
 
 	while (*cp != '\0') {
@@ -1016,7 +1017,7 @@ format_line(struct pstate *st, const char *fmt, char **status,
 		if (format_eq(&cp, &sz, "$input", 6)) {
 			inputs++;
 			format_putchar(st, status, statussz, &pos,
-			    &vis, 3);
+			    NULL, 3);
 			continue;
 		} else if (format_eq(&cp, &sz, "$usermessage", 12)) {
 			if (st->usermessage == NULL)
@@ -1046,7 +1047,7 @@ format_line(struct pstate *st, const char *fmt, char **status,
 		} else if (format_eq(&cp, &sz, "$span", 5)) {
 			spans++;
 			format_putchar(st, status, statussz, &pos,
-			    &vis, '\t');
+			    NULL, 4);
 			continue;
 		}
 		format_putchar(st, status, statussz, &pos, &vis, *cp++);
@@ -1154,12 +1155,12 @@ format_line(struct pstate *st, const char *fmt, char **status,
 
 		assert(vis >= spans);
 		spanlen = (vis + spans >= st->width) ? 1 :
-		    (st->width - (vis + spans)) / spans;
+		    ((st->width + 1) - (vis + spans)) / spans;
 
 		/* Splice the span into the buffer. */
 
 		for (i = 0; spans > 0 && i < pos; ) {
-			if ((*status)[i] == '\t') {
+			if ((*status)[i] == 4) {
 				format_grow(status, pos, spanlen, statussz);
 				memmove(&(*status)[i + spanlen],
 				    &(*status)[i + 1], pos - (i + 1));
