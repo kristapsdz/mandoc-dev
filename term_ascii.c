@@ -551,22 +551,6 @@ ascii_setwidth(struct termp *p, int iop, size_t width)
 	p->tcol->rmargin = p->maxrmargin;
 }
 
-void
-terminal_sepline(void *arg)
-{
-	struct termp	*p;
-	size_t		 i;	/* Printed width in basic units. */
-	size_t		 sz;	/* Width of a dash in basic units. */
-
-	p = (struct termp *)arg;
-	(*p->endline)(p, 0);
-	sz = (*p->getwidth)(p, '-', 0);
-	for (i = 0; i < p->defrmargin; i += sz)
-		(*p->letter)(p, '-');
-	(*p->endline)(p, 0);
-	(*p->endline)(p, 0);
-}
-
 static size_t
 ascii_getwidth(const struct termp *p, uint32_t c, uint32_t cntrl)
 {

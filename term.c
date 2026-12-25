@@ -726,6 +726,22 @@ term_fontpop(struct termp *p)
 	p->fonti--;
 }
 
+void
+terminal_sepline(void *arg)
+{
+	struct termp	*p = arg;
+	const size_t	 sz = term_strlen(p, "\\(em", TERMFONT_NONE);
+	size_t		 i;
+
+	term_vspace(p);
+	for (i = 0; i < p->defrmargin; i += sz) {
+		p->flags |= TERMP_NOSPACE;
+		term_word(p, "\\(em");
+	}
+	term_vspace(p);
+}
+
+
 /*
  * Handle pwords, partial words, which may be either a single word or a
  * phrase that cannot be broken down (such as a literal string).  This
