@@ -144,13 +144,14 @@ Quit, not restoring to original screen buffer.
 .Sh CONFIGURATION
 The pager is configured by the
 .Xr man.conf 5
-.Ic pagerhead
+.Ic width ,
+.Ic pagerhead ,
 and
 .Ic pagerfoot
-strings, which govern what's displayed in the header or footer,
-respectively.
-They both accept a format string that may contain the following special
-strings filled in by the pager:
+strings, which govern the width and what's displayed in the header or
+footer, respectively.
+The latter two accept a format string that may contain the following
+special strings filled in by the pager:
 .Bl -tag -width Ds -offset indent
 .It Li $input
 The current user input.

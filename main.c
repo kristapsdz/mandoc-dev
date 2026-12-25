@@ -727,6 +727,10 @@ main(int argc, char *argv[])
 		free(conf.output.encoding);
 		conf.output.encoding = mandoc_strdup("ansi");
 		pager.arg = &process;
+		pager.width_fixed = conf.output.width_fixed;
+		pager.width_percent = conf.output.width_percent;
+		pager.width_max = conf.output.width_max;
+		pager.width_min = conf.output.width_min;
 		pager.process = parse_and_output_libpager;
 		libpager_run(&pager,
 		    conf.output.pagerhead,
@@ -1402,7 +1406,6 @@ static char *
 parse_and_output_libpager(void *arg, size_t width, size_t *size)
 {
 	struct process	*p = arg;
-	char		*cp;
 
 	/* Clear whatever's currently in the buffer. */
 
@@ -1415,30 +1418,8 @@ parse_and_output_libpager(void *arg, size_t width, size_t *size)
 	fputc('\n', p->outst->out);
 	fflush(p->outst->out);
 
-	cp = p->outst->memstream;
 	*size = p->outst->memstream_size;
-
-#if 0
-	/*
-	 * Now some options.  If we're going to show a header, don't
-	 * show the leading and trailing lines of the manpage.
-	 * Otherwise, pass the whole thing in unmolested.
-	 * FIXME: not yet...
-	 */
-
-	if (p->conf->output.pagerheader != NULL) {
-		if ((pp = memchr(cp, '\n', *size)) != NULL) {
-			*size -= (pp - cp) + 1;
-			cp = pp + 1;
-		}
-		if (cp[*size - 1] == '\n')
-			(*size)--;
-		if ((pp = memrchr(cp, '\n', *size)) != NULL)
-			*size = (pp - cp);
-	}
-#endif
-
-	return cp;
+	return p->outst->memstream;
 }
 
 /*

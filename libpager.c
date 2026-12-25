@@ -61,6 +61,7 @@ struct pstate {
 	size_t		  height; /* screen height (rows) */
 	size_t		  wheight; /* window height (rows) */
 	size_t		  width; /* screen width (columns) */
+	size_t		  wwidth; /* width width (columns) */
 	size_t		  custom_jump; /* saved jump size or zero */
 	size_t		  linepos; /* first line in "lines" to draw */
 	const char	**lines; /* raw line index in data */
@@ -918,7 +919,7 @@ format_puts(struct pstate *st, char **status, size_t *statussz,
 	size_t	 sz;
 
 	sz = strlen(cp);
-	if (*visible + sz >= st->width)
+	if (*visible + sz >= st->wwidth)
 		return;
 	if (!format_grow(status, *statuspos, sz + 1, statussz))
 		return;
@@ -945,7 +946,7 @@ format_putwchar(struct pstate *st, char **status, size_t *statussz,
 	if ((sz = wctomb(nbuf, c)) <= 0)
 		return;
 
-	if (*visible + nwidth >= st->width)
+	if (*visible + nwidth >= st->wwidth)
 		return;
 	if (!format_grow(status, *statuspos, sz + 1, statussz))
 		return;
@@ -963,7 +964,7 @@ static void
 format_putchar(struct pstate *st, char **status, size_t *statussz,
     size_t *statuspos, size_t *visible, char c)
 {
-	if (visible != NULL && *visible + 1 >= st->width)
+	if (visible != NULL && *visible + 1 >= st->wwidth)
 		return;
 	if (!format_grow(status, *statuspos, 2, statussz))
 		return;
@@ -1063,8 +1064,8 @@ format_line(struct pstate *st, const char *fmt, char **status,
 		 */
 
 		assert(vis >= inputs);
-		spanlen = (vis + inputs >= st->width) ? 1 :
-		    (st->width - (vis + inputs)) / inputs;
+		spanlen = (vis + inputs >= st->wwidth) ? 1 :
+		    (st->wwidth - (vis + inputs)) / inputs;
 		if (spanlen <= 4)
 			spanlen = 4;
 
@@ -1154,8 +1155,8 @@ format_line(struct pstate *st, const char *fmt, char **status,
 		 */
 
 		assert(vis >= spans);
-		spanlen = (vis + spans >= st->width) ? 1 :
-		    ((st->width + 1) - (vis + spans)) / spans;
+		spanlen = (vis + spans >= st->wwidth) ? 1 :
+		    ((st->wwidth + 1) - (vis + spans)) / spans;
 
 		/* Splice the span into the buffer. */
 
@@ -1305,6 +1306,37 @@ suspend(struct pstate *st)
 	return 1;
 }
 
+/*
+ * Compute the window dimensions.  This closely mirrors the logic in
+ * term_ascii.c, but is intentionally replicated here to keep the pager
+ * distinct from the main mandoc sources.
+ */
+static void
+libpager_window(const struct libpager *pager, struct pstate *st)
+{
+	size_t	 max_visible = 78;
+
+	st->wheight = st->height - st->topmargin;
+	st->wwidth = max_visible;
+
+ 	if (pager->width_fixed) {
+ 		st->wwidth = pager->width_fixed;
+ 		if (st->width &&
+ 		    st->wwidth > st->width) 
+ 			st->wwidth = st->width;
+ 	} else if (pager->width_min || pager->width_max) {
+ 		if (st->width)
+ 			max_visible = st->width;
+ 		st->wwidth = max_visible * pager->width_percent;
+ 		if (pager->width_min &&
+ 		    st->wwidth < pager->width_min)
+ 			st->wwidth = pager->width_min;
+ 		if (pager->width_max &&
+ 		    st->wwidth > pager->width_max)
+ 			st->wwidth = pager->width_max;
+ 	}
+}
+
 int
 libpager_run(const struct libpager *pager, const char *header,
     const char *footer)
@@ -1380,6 +1412,7 @@ libpager_run(const struct libpager *pager, const char *header,
 	st.width = ws.ws_col;
 	st.height = ws.ws_row;
 	st.wheight = st.height - st.topmargin;
+	libpager_window(pager, &st);
 
 	/*
 	 * Enter the alternate buffer and start looping on user input
@@ -1562,6 +1595,7 @@ libpager_run(const struct libpager *pager, const char *header,
 				st.width = ws.ws_col;
 				st.height = ws.ws_row;
 				st.wheight = st.height - st.topmargin;
+				libpager_window(pager, &st);
 			}
 			sigterm = sigwinch = sigstop = 0;
 			redraw = 2;

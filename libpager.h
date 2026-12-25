@@ -20,6 +20,10 @@ typedef char *(*libpager_process)(void *ptr, size_t, size_t *);
 
 struct libpager {
 	void			*arg;
+	size_t			 width_fixed; /* fixed width request (colunms) */
+	double			 width_percent; /* percent width request */
+	size_t			 width_min; /* if percent width, min (columns >0) */
+	size_t			 width_max; /* if percent width, max (columns >0) */
 	libpager_process	 process;
 };
 
