@@ -88,7 +88,7 @@ enum	outt {
  * media (e.g., HTML).
  */
 struct	outstate {
-	struct tag_files *tag_files;	/* Tagging state variables. */
+	struct tag_files *tag_files;	/* Tagging state variables (or NULL). */
 	void		 *outdata;	/* data for output */
 	char		**argv;		/* Pager and arguments. */
 	int		  argc;		/* Number of pager arguments. */
@@ -107,12 +107,13 @@ struct	outstate {
  * components into a single struct.
  */
 struct	process {
-	struct mparse	*mp;
-	struct manpage	*res;
-	size_t		 ressz;
-	struct outstate	*outst;
-	struct manconf	*conf;
-	int		 startdir;
+	struct mparse		 *mp;
+	struct manpage		 *res;
+	struct roff_meta	**resmetas;
+	size_t			  ressz;
+	struct outstate		 *outst;
+	struct manconf		 *conf;
+	int			  startdir;
 };
 
 int			  mandocdb(int, char *[]);
@@ -120,13 +121,6 @@ int			  mandocdb(int, char *[]);
 static	void		  check_xr(const struct manconf *, struct manpaths *,
 				int);
 static	int		  find_prog(const char *, char **);
-static	void		  fs_append(char **, size_t, int,
-				size_t, const char *, enum form,
-				struct manpage **, size_t *);
-static	int		  fs_lookup(const struct mansearch *,
-				const struct manpaths *, size_t,
-				const char *, const char *, const char *,
-				struct manpage **, size_t *);
 static	int		  fs_search(const struct mansearch *,
 				const struct manpaths *, const char *,
 				struct manpage **, size_t *);
@@ -174,7 +168,7 @@ main(int argc, char *argv[])
 	size_t		 i;
 	int		 options;	/* Parser options. */
 	int		 show_usage;	/* Invalid argument: give up. */
-	int		 startdir;	/* File descriptor for check_xr(). */
+	int		 startdir = -1;	/* File descriptor for check_xr(). */
 	int		 c;
 	enum mandoc_os	 os_e;		/* Check base system conventions. */
 	enum outmode	 outmode;	/* According to command line. */
@@ -340,6 +334,14 @@ main(int argc, char *argv[])
 				    "-T %s", optarg);
 				return mandoc_msg_getrc();
 			}
+
+			/*
+			 * Pager is not valid for any output type other
+			 * than the terminal ones.
+			 */
+
+			if (outst.outtype > OUTT_UTF8)
+				outst.use_pager = 0;
 			break;
 		case 'W':
 			if (woptions(optarg, &os_e, &outst.wstop) == -1)
@@ -421,6 +423,15 @@ main(int argc, char *argv[])
 	search.mandocdb_dir = conf.dbdir;
 	/* TODO: free me... */
 	find_prog(BINM_MAKEWHATIS, &makewhatis);
+
+	/*
+	 * If the output is terminal-based, try to prime our visible
+	 * width now.
+	 */
+
+	if (outst.outtype <= OUTT_UTF8 &&
+	    ioctl(STDOUT_FILENO, TIOCGWINSZ, &ws) != -1)
+		conf.output.width_visible = ws.ws_col - 1;
 
 	/*
 	 * Figure out access to the pager executable first, before any
@@ -534,8 +545,14 @@ main(int argc, char *argv[])
 			}
 		}
 #endif
-		if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &ws) != -1)
-			conf.output.width_visible = ws.ws_col - 1;
+		/*
+		 * If this returns NULL, then we failed to set up the
+		 * external pager's input files.  FIXME: this is
+		 * unnecessarily harsh: we should still allow the
+		 * external pager to run if the tag files don't
+		 * generate, but this doesn't let us do that.
+		 */
+
 		outst.tag_files = term_tag_init(conf.output.outfilename,
 		    outst.outtype == OUTT_HTML ? ".html" : "",
 		    conf.output.tagfilename);
@@ -576,6 +593,7 @@ main(int argc, char *argv[])
 		return mandoc_msg_getrc();
 	}
 #elif HAVE_UNVEIL
+	/* XXX: why would we ever get here!? */
 	if (unveil(NULL, NULL) == -1) {
 		mandoc_msg(MANDOCERR_UNVEIL, 0, 0, "NULL: %s",
 		    strerror(errno));
@@ -644,20 +662,20 @@ main(int argc, char *argv[])
 	} else if (c == 0)
 		goto out;
 
-	/*
-	 * Now the fun part of managing output.
-	 * Begin with the easy parts that are just showing a list of
-	 * possible output (man -w, apropos, etc.).
-	 * The default case here drops into where we're going to parse
-	 * the manpage(s) and format output.
-	 */
+	/* Now the fun part of managing output! */
 
 	switch (outmode) {
 	case OUTMODE_FLN:
+		/*
+		 * Just the output file (e.g., man -w).
+		 */
 		for (i = 0; i < ressz; i++)
 			puts(res[i].file);
-		goto out;
+		break;
 	case OUTMODE_LST:
+		/*
+		 * List of manpages: apropos, whatis.
+		 */
 		mchars_alloc();
 		outdata_alloc(&outst, &conf.output);
 		switch (outst.outtype) {
@@ -683,92 +701,128 @@ main(int argc, char *argv[])
 		}
 		outdata_free(&outst);
 		mchars_free();
-		goto out;
+		break;
 	default:
+		/*
+		 * Manpage itself: man.
+		 */
+		if (search.argmode == ARG_FILE && auxpaths != NULL) {
+			if (strcmp(auxpaths, "doc") == 0)
+				options |= MPARSE_MDOC;
+			else if (strcmp(auxpaths, "an") == 0)
+				options |= MPARSE_MAN;
+		}
+
+		mchars_alloc();
+		mp = mparse_alloc(options, os_e, os_s);
+
+		/*
+		 * Position in file-system for subsequent chdir()
+		 * invocations, so that we return to a reliable base in
+		 * case we need to mix up relative and non-relative path
+		 * lookups.
+		 */
+
+		if (search.argmode == ARG_FILE &&
+		    mandoc_msg_getmin() < MANDOCERR_WARNING &&
+		    (startdir = open(".", O_RDONLY | O_DIRECTORY)) == -1)
+			mandoc_msg(MANDOCERR_OPEN, 0, 0,
+			    "initial working directory: %s",
+			    strerror(errno));
+
+		/* Set up the parse/output context. */
+
+		memset(&process, 0, sizeof(struct process));
+		process.mp = mp;
+		process.res = res;
+		process.resmetas = mandoc_calloc(ressz,
+		    sizeof(struct roff_meta *));
+		process.ressz = ressz;
+		process.outst = &outst;
+		process.conf = &conf;
+		process.startdir = startdir;
+
+		/*
+		 * If using the internal pager, set up the internal
+		 * pager context and route to its control.  It will exit
+		 * when finished.  Otherwise (external pager or the
+		 * pager failed), just pump to stdout.
+		 */
+
+		if (outst.use_pager < 0 && ressz > 0) {
+			/* Force using ANSI encoding. */
+			free(conf.output.encoding);
+			conf.output.encoding = mandoc_strdup("ansi");
+			pager.arg = &process;
+			pager.width_fixed = conf.output.width_fixed;
+			pager.width_percent = conf.output.width_percent;
+			pager.width_max = conf.output.width_max;
+			pager.width_min = conf.output.width_min;
+			pager.process = parse_and_output_libpager;
+			libpager_run(&pager,
+			    conf.output.pagerhead,
+			    conf.output.pagerfoot);
+		} else if (ressz > 0)
+			parse_and_output(&process, 0);
+
+		if (startdir != -1)
+			close(startdir);
+
+		/*
+		 * Did we find the requested tag?
+		 * If not, output an error message.
+		 */
+
+		if (conf.output.tag != NULL &&
+		    conf.output.tag_found == 0) {
+			mandoc_msg(MANDOCERR_TAG, 0, 0, "%s",
+			    conf.output.tag);
+			conf.output.tag = NULL;
+		}
+
+		mparse_free_detached(process.resmetas, process.ressz);
+		outdata_free(&outst);
+		mandoc_xr_free();
+		mparse_free(mp);
+		mchars_free();
 		break;
 	}
 
-	/* Set up the parser. */
-
-	if (search.argmode == ARG_FILE && auxpaths != NULL) {
-		if (strcmp(auxpaths, "doc") == 0)
-			options |= MPARSE_MDOC;
-		else if (strcmp(auxpaths, "an") == 0)
-			options |= MPARSE_MAN;
-	}
-
-	mchars_alloc();
-	mp = mparse_alloc(options, os_e, os_s);
-
-	/*
-	 * Position in file-system for subsequent chdir() invocations,
-	 * so that we return to a reliable base in case we need to mix
-	 * up relative and non-relative path lookups.
-	 */
-
-	startdir = -1;
-
-	if (search.argmode == ARG_FILE &&
-	    mandoc_msg_getmin() < MANDOCERR_WARNING &&
-	    (startdir = open(".", O_RDONLY | O_DIRECTORY)) == -1)
-		mandoc_msg(MANDOCERR_OPEN, 0, 0,
-		    "initial working directory: %s", strerror(errno));
-
-	memset(&process, 0, sizeof(struct process));
-	process.mp = mp;
-	process.res = res;
-	process.ressz = ressz;
-	process.outst = &outst;
-	process.conf = &conf;
-	process.startdir = startdir;
-
-	if (outst.use_pager < 0 && ressz > 0) {
-		/* Force using ANSI encoding. */
-		free(conf.output.encoding);
-		conf.output.encoding = mandoc_strdup("ansi");
-		pager.arg = &process;
-		pager.width_fixed = conf.output.width_fixed;
-		pager.width_percent = conf.output.width_percent;
-		pager.width_max = conf.output.width_max;
-		pager.width_min = conf.output.width_min;
-		pager.process = parse_and_output_libpager;
-		libpager_run(&pager,
-		    conf.output.pagerhead,
-		    conf.output.pagerfoot);
-	} else
-		parse_and_output(&process, 0);
-
-	if (startdir != -1)
-		close(startdir);
-
-	if (conf.output.tag != NULL && conf.output.tag_found == 0) {
-		mandoc_msg(MANDOCERR_TAG, 0, 0, "%s", conf.output.tag);
-		conf.output.tag = NULL;
-	}
-
-	outdata_free(&outst);
-	mandoc_xr_free();
-	mparse_free(mp);
-	mchars_free();
-
+	/* Now external pager display and cleanup begins. */
 out:
 	mansearch_free(res, ressz);
 	if (search.argmode != ARG_FILE)
 		manconf_free(&conf);
 
-	if (outst.use_pager < 0 && outst.out != NULL) {
-		fclose(outst.out);
+	if (outst.use_pager < 0) {
+		/*
+		 * Simply close terminal output and delete the memory
+		 * store that it manages.
+		 */
+		if (outst.out != NULL)
+			fclose(outst.out);
 		free(outst.memstream);
+	} else if (outst.use_pager > 0) {
+		/*
+		 * If we created our tag files, close everything out and
+		 * transfer control to the pager.
+		 */
+		if (outst.tag_files != NULL) {
+			if (term_tag_close() != -1 &&
+			    conf.output.outfilename == NULL &&
+			    conf.output.tagfilename == NULL &&
+			    ressz > 0)
+				run_pager(&outst, conf.output.tag);
+			term_tag_unlink();
+		}
 	}
+	
+	/*
+	 * If we had output and something went wrong, direct the viewer
+	 * to look for the error messages.
+	 */
 
-	if (outst.tag_files != NULL) {
-		if (term_tag_close() != -1 &&
-		    conf.output.outfilename == NULL &&
-		    conf.output.tagfilename == NULL &&
-		    ressz > 0)
-			run_pager(&outst, conf.output.tag);
-		term_tag_unlink();
-	} else if (outst.had_output && outst.outtype != OUTT_LINT)
+	if (outst.had_output && outst.outtype != OUTT_LINT)
 		mandoc_msg_summary();
 
 #if DEBUG_MEMORY
@@ -1126,51 +1180,23 @@ fs_search(const struct mansearch *cfg, const struct manpaths *paths,
 }
 
 /*
- * Parse and output a single manpage.  This is a load-bearing part of
- * the entire man(1) tool!  Access result "i" in "p", opened as "fd",
- * and then parse the contents and print them to whatever output stream
- * is currently in use.
+ * Output a single manpage.  Allocates the output if not already
+ * allocated.
  */
 static void
-parse_and_output_single_source(struct process *p, int fd, size_t i)
+output_single_source(struct process *p, const struct roff_meta *meta)
 {
-	struct roff_meta *meta;
-	const char	 *file = p->res[i].file;
-
-	assert(fd >= 0);
-	if (file == NULL)
-		file = "<stdin>";
-
-	mparse_readfd(p->mp, fd, file);
-	if (fd != STDIN_FILENO)
-		close(fd);
-
 	/*
-	 * With -Wstop and warnings or errors of at least the requested
-	 * level, do not produce output.
+	 * If the outdata is not allocated, allocate it now.  If it is
+	 * already allocated and HTML, reset the HTML context.
 	 */
-
-	if (p->outst->wstop && mandoc_msg_getrc() != MANDOCLEVEL_OK)
-		return;
 
 	if (p->outst->outdata == NULL)
 		outdata_alloc(p->outst, &p->conf->output);
 	else if (p->outst->outtype == OUTT_HTML)
 		html_reset(p->outst->outdata);
 
-	mandoc_xr_reset();
-	meta = mparse_result(p->mp);
-
-	/*
-	 * Include the manpath to be displayed only if it's passed in
-	 * and enabled in our configuration.
-	 */
-
-	if (p->res[i].ipath < p->conf->manpath.sz &&
-	    p->conf->output.manpath)
-		meta->manpath = p->conf->manpath.paths[p->res[i].ipath];
-
-	/* Execute the out device, if it exists. */
+	/* Actually output, switching on mdoc/man input. */
 
 	p->outst->had_output = 1;
 	if (meta->macroset == MACROSET_MDOC) {
@@ -1223,6 +1249,52 @@ parse_and_output_single_source(struct process *p, int fd, size_t i)
 			break;
 		}
 	}
+}
+
+/*
+ * Parse and output a single manpage.  This is a load-bearing part of
+ * the entire man(1) tool!  Access result "i" in "p", opened as "fd",
+ * and then parse the contents and print them to whatever output stream
+ * is currently in use.
+ */
+static void
+parse_and_output_single_source(struct process *p, int fd, size_t i)
+{
+	struct roff_meta *meta;
+	const char	 *file = p->res[i].file;
+
+	assert(fd >= 0);
+	if (file == NULL)
+		file = "<stdin>";
+
+	mparse_readfd(p->mp, fd, file);
+	if (fd != STDIN_FILENO)
+		close(fd);
+
+	/*
+	 * With -Wstop and warnings or errors of at least the requested
+	 * level, do not produce output.
+	 */
+
+	if (p->outst->wstop && mandoc_msg_getrc() != MANDOCLEVEL_OK)
+		return;
+
+	mandoc_xr_reset();
+	meta = p->resmetas[i] = mparse_result_detach(p->mp);
+
+	/*
+	 * Include the manpath to be displayed only if it's passed in
+	 * and enabled in our configuration.
+	 */
+
+	if (p->res[i].ipath < p->conf->manpath.sz &&
+	    p->conf->output.manpath)
+		meta->manpath = p->conf->manpath.paths[p->res[i].ipath];
+
+	/* Execute the out device, if it exists. */
+
+	output_single_source(p, meta);
+
 	if (p->conf->output.tag != NULL &&
 	    p->conf->output.tag_found == 0 &&
 	    tag_exists(p->conf->output.tag))
@@ -1263,6 +1335,8 @@ parse_and_output_single_raw(struct process *p, int fd, int synopsis_only)
 		goto done;
 	}
 
+	p->outst->had_output = 1;
+
 	while ((len = getline(&line, &linesz, stream)) != -1) {
 		lno++;
 		cp = line;
@@ -1301,30 +1375,40 @@ done:
 }
 
 /*
- * Parse and output the single manpage at index "i" (so p->res[i]).
- * This handles both source documents (which must be parsed) and
- * pre-formatted raw documents.
+ * Parse (optionally) and output the single manpage at index "i" (so
+ * p->res[i]).  This handles pre-parsed documents, source documents
+ * (which must be parsed), and pre-formatted raw documents.
  */
 static void
 parse_and_output_single(struct process *p, size_t i)
 {
-	int	 fd; /* document source (stdin or opened) */
+	int	 fd = -1; /* document source (stdin or opened) */
 
 	/* Open the document, or open the raw unformatted. */
 
-	mandoc_msg_setinfilename(p->res[i].file);
-	if (p->res[i].file != NULL) {
-		if ((fd = mparse_open(p->mp, p->res[i].file)) == -1) {
-			mandoc_msg(p->res[i].ipath == SIZE_MAX ?
-			    MANDOCERR_BADARG_BAD : MANDOCERR_OPEN,
-			    0, 0, "%s", strerror(errno));
-			mandoc_msg_setinfilename(NULL);
-			return;
-		}
-	} else
-		fd = STDIN_FILENO;
+	if (p->resmetas[i] == NULL) {
+		mandoc_msg_setinfilename(p->res[i].file);
+		if (p->res[i].file != NULL) {
+			fd = mparse_open(p->mp, p->res[i].file);
+			if (fd == -1) {
+				mandoc_msg(p->res[i].ipath == SIZE_MAX ?
+				    MANDOCERR_BADARG_BAD :
+				    MANDOCERR_OPEN,
+				    0, 0, "%s", strerror(errno));
+				mandoc_msg_setinfilename(NULL);
+				return;
+			}
+		} else
+			fd = STDIN_FILENO;
+	}
 
-	/* Conditionally open our output. */
+	/*
+	 * Conditionally open our output so that we can write a
+	 * separator between terminal-based manpages.  FIXME: if we're
+	 * writing multiple manpages into, say, HTML, we shouldn't be
+	 * closing out the document between them.  It should all come
+	 * out as one document.
+	 */
 
 	if (p->outst->had_output && p->outst->outtype <= OUTT_UTF8) {
 		if (p->outst->outdata == NULL)
@@ -1334,17 +1418,26 @@ parse_and_output_single(struct process *p, size_t i)
 
 	/* Either route to parse/outputting the source, or the raw. */
 
-	if (p->res[i].form == FORM_SRC) {
+	if (p->resmetas[i] != NULL) {
+		assert(fd == -1);
+		output_single_source(p, p->resmetas[i]);
+	} else if (p->res[i].form == FORM_SRC) {
+		assert(fd != -1);
 		parse_and_output_single_source(p, fd, i);
 	} else {
+		assert(fd != -1);
 		parse_and_output_single_raw(p, fd,
 		    p->conf->output.synopsisonly);
-		p->outst->had_output = 1;
 	}
 
 	/* Clean up. */
 
 	if (ferror(p->outst->out)) {
+		/*
+		 * If we have errors, the caller will (conditionally)
+		 * catch the error state and discontinue further
+		 * processing.
+		 */
 		if (p->outst->tag_files != NULL) {
 			mandoc_msg(MANDOCERR_WRITE, 0, 0, "%s: %s",
 			    p->outst->tag_files->ofn, strerror(errno));
@@ -1354,6 +1447,7 @@ parse_and_output_single(struct process *p, size_t i)
 			mandoc_msg(MANDOCERR_WRITE, 0, 0, "%s",
 			    strerror(errno));
 	}
+
 	mandoc_msg_setinfilename(NULL);
 }
 
@@ -1376,22 +1470,23 @@ parse_and_output(struct process *p, size_t width)
 	p->outst->had_output = 0;
 
 	for (i = 0; i < p->ressz; i++) {
-		mparse_reset(p->mp);
-
 		/*
-		 * Outside ARG_FILE mode, change to the manpath
-		 * such that roff(7) .so requests work.
+		 * Outside ARG_FILE mode (and only if parsing), change
+		 * to the manpath such that roff(7) .so requests work.
 		 * In ARG_FILE mode, command line arguments may be
-		 * relative file names, so return to the initial
-		 * working directory if check_xr() is in use.
-		 * Do this on a best-effort basis.  Even in case
-		 * of failure, some functionality may still work.
+		 * relative file names, so return to the initial working
+		 * directory if check_xr() is in use.  Do this on a
+		 * best-effort basis.  Even in case of failure, some
+		 * functionality may still work.
 		 */
 
-		if ((ipath = p->res[i].ipath) != SIZE_MAX)
-			(void)chdir(p->conf->manpath.paths[ipath]);
-		else if (p->startdir != -1)
-			(void)fchdir(p->startdir);
+		if (p->resmetas[i] == NULL) {
+			mparse_reset(p->mp);
+			if ((ipath = p->res[i].ipath) != SIZE_MAX)
+				(void)chdir(p->conf->manpath.paths[ipath]);
+			else if (p->startdir != -1)
+				(void)fchdir(p->startdir);
+		}
 
 		parse_and_output_single(p, i);
 		if (p->outst->wstop &&

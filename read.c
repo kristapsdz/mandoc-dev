@@ -625,6 +625,12 @@ mparse_readfd(struct mparse *curp, int fd, const char *filename)
 		mandoc_msg_setinfilename(save_filename);
 }
 
+/*
+ * Try to open "file" to get ready for parsing, with special
+ * consideration if the file is a gzip'd file.  This uses the "curp"
+ * structure only to note whether the file is gzipped.  Returns -1 on
+ * failure.
+ */
 int
 mparse_open(struct mparse *curp, const char *file)
 {
@@ -662,6 +668,10 @@ mparse_open(struct mparse *curp, const char *file)
 	return -1;
 }
 
+/*
+ * Allocate a parse object for subsequent use with mparse_open(), etc.,
+ * etc.  Must be later freed with mparse_free().
+ */
 struct mparse *
 mparse_alloc(int options, enum mandoc_os os_e, const char *os_s)
 {
@@ -690,6 +700,10 @@ mparse_alloc(int options, enum mandoc_os os_e, const char *os_s)
 	return curp;
 }
 
+/*
+ * Reset the parse object and get it ready for another parse.  All
+ * direct references to the current results will be invalid.
+ */
 void
 mparse_reset(struct mparse *curp)
 {
@@ -702,6 +716,10 @@ mparse_reset(struct mparse *curp)
 	tag_alloc();
 }
 
+/*
+ * Completely free the parse object.  All direct references to the
+ * current results will be invalid.
+ */
 void
 mparse_free(struct mparse *curp)
 {
@@ -714,6 +732,11 @@ mparse_free(struct mparse *curp)
 	free(curp);
 }
 
+/*
+ * Get a reference to the result of a parse.  Once mparse_reset() or
+ * mparse_free() are called, this reference is no longer valid.  For
+ * using a reference after those, see mparse_result_detach().
+ */
 struct roff_meta *
 mparse_result(struct mparse *curp)
 {
@@ -728,6 +751,46 @@ mparse_result(struct mparse *curp)
 	return &curp->man->meta;
 }
 
+/*
+ * Like mparse_result(), but detaching the resulting roff_meta object
+ * from the parsing context.  This is useful for keeping the roff_meta
+ * object around after the parsing context has been freed.  The output
+ * object is usually later freed with mparse_free_detached().
+ */
+struct roff_meta *
+mparse_result_detach(struct mparse *curp)
+{
+	struct roff_meta	*meta;
+
+	meta = mandoc_malloc(sizeof(struct roff_meta));
+
+	*meta = *mparse_result(curp);
+	memset(&curp->man->meta, 0, sizeof(struct roff_meta));
+	return meta;
+}
+
+/*
+ * Free an array of roff_meta structures that were detached using
+ * mparse_result_detach().  This also frees the array itself.  This is
+ * safe to call with a zero-length array.
+ */
+void
+mparse_free_detached(struct roff_meta **metas, size_t sz)
+{
+	size_t	 i;
+
+	for (i = 0; i < sz; i++) {
+		if (metas[i] != NULL)
+			roff_meta_free(metas[i]);
+		free(metas[i]);
+	}
+	free(metas);
+}
+
+/*
+ * Copy the input directly into stdout.
+ * This is really only useful with output -Tman and input -man.
+ */
 void
 mparse_copy(const struct mparse *p)
 {

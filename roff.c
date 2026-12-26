@@ -827,18 +827,30 @@ roff_alloc(int options)
 /* --- syntax tree state data management ---------------------------------- */
 
 static void
+roff_meta_free1(struct roff_man *man, struct roff_meta *meta)
+{
+	if (meta->first != NULL)
+		roff_node_delete(man, meta->first);
+	free(meta->msec);
+	free(meta->vol);
+	free(meta->os);
+	free(meta->arch);
+	free(meta->title);
+	free(meta->name);
+	free(meta->date);
+	free(meta->sodest);
+}
+
+static void
 roff_man_free1(struct roff_man *man)
 {
-	if (man->meta.first != NULL)
-		roff_node_delete(man, man->meta.first);
-	free(man->meta.msec);
-	free(man->meta.vol);
-	free(man->meta.os);
-	free(man->meta.arch);
-	free(man->meta.title);
-	free(man->meta.name);
-	free(man->meta.date);
-	free(man->meta.sodest);
+	roff_meta_free1(man, &man->meta);
+}
+
+void
+roff_meta_free(struct roff_meta *meta)
+{
+	roff_meta_free1(NULL, meta);
 }
 
 void

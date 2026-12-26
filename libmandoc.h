@@ -50,6 +50,7 @@ struct	buf {
 
 struct	roff;
 struct	roff_man;
+struct	roff_meta;
 struct	roff_node;
 
 char		*mandoc_normdate(struct roff_node *, struct roff_node *);
@@ -73,6 +74,7 @@ void		 roff_reset(struct roff *);
 void		 roff_man_free(struct roff_man *);
 struct roff_man	*roff_man_alloc(struct roff *, const char *, int);
 void		 roff_man_reset(struct roff_man *);
+void		 roff_meta_free(struct roff_meta *);
 int		 roff_parseln(struct roff *, int, struct buf *, int *, size_t);
 void		 roff_userret(struct roff *);
 void		 roff_endparse(struct roff *);
