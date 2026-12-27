@@ -260,6 +260,13 @@ terminal_mdoc(void *arg, const struct roff_meta *mdoc)
 	struct roff_node	*n, *nn;
 	struct termp		*p = arg;
 
+	/* Record page and output offset. */
+
+	p->pages = mandoc_recallocarray(p->pages, p->pagesz,
+	    p->pagesz + 1, sizeof(struct terminal_page));
+	p->pages[p->pagesz].meta = mdoc;
+	p->pages[p->pagesz++].line = p->line;
+
 	p->tcol->rmargin = p->maxrmargin = p->defrmargin;
 	term_tab_set(p, NULL);
 	term_tab_set(p, "T");
@@ -1339,6 +1346,7 @@ static int
 termp_sh_pre(DECL_ARGS)
 {
 	struct roff_node	*np;
+	struct terminal_page	*page;
 
 	switch (n->type) {
 	case ROFFT_BLOCK:
@@ -1352,6 +1360,16 @@ termp_sh_pre(DECL_ARGS)
 			term_vspace(p);
 		break;
 	case ROFFT_HEAD:
+		/*
+		 * Record section position.
+		 */
+		assert(p->pagesz > 0);
+		page = &p->pages[p->pagesz - 1];
+		page->sections = mandoc_recallocarray(page->sections,
+		    page->sectionsz, page->sectionsz + 1,
+		    sizeof(struct terminal_section));
+		deroff(&page->sections[page->sectionsz].name, n);
+		page->sections[page->sectionsz++].line = p->line;
 		p->fontibi = 1;
 		return termp_bold_pre(p, pair, meta, n);
 	case ROFFT_BODY:

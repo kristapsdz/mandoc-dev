@@ -13,10 +13,24 @@
  * ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
  */
-#ifndef LIBPAGER_H
-#define LIBPAGER_H
 
-typedef char *(*libpager_process)(void *ptr, size_t, size_t *);
+/*
+ * Should be filled in by mandoc when the pager requests an update to
+ * the content (i.e., manpage).
+ */
+struct libpager_update {
+	struct terminal_page	*pages; /* pages */
+	size_t			 pagesz; /* number of pages */
+	char			*content; /* output content */
+	size_t			 contentsz; /* size of content */
+	size_t			 width; /* content width */
+};
+
+/*
+ * Callback to request content from the underlying system.  Returns 0 on
+ * success, -1 on fatal error.
+ */
+typedef int (*libpager_process)(void *ptr, struct libpager_update *);
 
 struct libpager {
 	void			*arg;
@@ -28,5 +42,3 @@ struct libpager {
 };
 
 int libpager_run(const struct libpager *pager, const char *, const char *);
-
-#endif /* !LIBPAGER_H */

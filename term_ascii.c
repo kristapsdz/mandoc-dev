@@ -587,7 +587,7 @@ locale_getwidth(const struct termp *p, uint32_t c, uint32_t cntrl)
 void
 ascii_free(void *arg)
 {
-	struct termp	*p = (struct termp *)arg;
+	struct termp	*p = arg;
 
 	free(p->ascii->url);
 	free(p->ascii);

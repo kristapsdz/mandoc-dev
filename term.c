@@ -58,11 +58,25 @@ term_setcol(struct termp *p, size_t maxtcol)
 }
 
 void
+terminal_free_pages(struct terminal_page *pages, size_t pagesz)
+{
+	size_t	 i, j;
+
+	for (i = 0; i < pagesz; i++) {
+		for (j = 0; j < pages[i].sectionsz; j++)
+			free(pages[i].sections[j].name);
+		free(pages[i].sections);
+	}
+	free(pages);
+}
+
+void
 term_free(struct termp *p)
 {
 	term_tab_free();
 	for (p->tcol = p->tcols; p->tcol < p->tcols + p->maxtcol; p->tcol++)
 		free(p->tcol->buf);
+	terminal_free_pages(p->pages, p->pagesz);
 	free(p->tcols);
 	free(p->fontq);
 	free(p->colourq);
@@ -726,6 +740,27 @@ term_fontpop(struct termp *p)
 	p->fonti--;
 }
 
+/*
+ * Get the current pages parsed into the output.
+ */
+void
+terminal_detach_pages(void *arg, struct terminal_page **pages,
+    size_t *pagesz)
+{
+	struct termp	*p = arg;
+
+	*pages = p->pages;
+	*pagesz = p->pagesz;
+
+	p->pages = NULL;
+	p->pagesz = 0;
+}
+
+/*
+ * Draw a horizontal line until the right margin surrounded by vertical
+ * spacing.  This is used to separate multiple manuals when displayed
+ * e.g. with "man ls find".
+ */
 void
 terminal_sepline(void *arg)
 {
@@ -740,7 +775,6 @@ terminal_sepline(void *arg)
 	}
 	term_vspace(p);
 }
-
 
 /*
  * Handle pwords, partial words, which may be either a single word or a

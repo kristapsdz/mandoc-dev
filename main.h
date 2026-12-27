@@ -21,6 +21,18 @@ struct	manoutput;
 struct	manpage;
 struct	manpaths;
 
+struct	terminal_section {
+	char			*name;
+	size_t			 line;
+};
+
+struct	terminal_page {
+	const struct roff_meta	*meta;
+	size_t			 line;
+	struct terminal_section	*sections;
+	size_t			 sectionsz;
+};
+
 /*
  * Definitions for main.c-visible output device functions, e.g., -Thtml
  * and -Tascii.  Note that ascii_alloc() is named as such in
@@ -55,6 +67,8 @@ void		  terminal_apropos(void *, const struct manpage *, size_t,
 void		  terminal_mdoc(void *, const struct roff_meta *);
 void		  terminal_man(void *, const struct roff_meta *);
 void		  terminal_sepline(void *);
+void		  terminal_detach_pages(void *, struct terminal_page **, size_t *);
+void		  terminal_free_pages(struct terminal_page *, size_t);
 
 void		  markdown_apropos(void *, const struct manpage *, size_t,
 			const struct manpaths *);

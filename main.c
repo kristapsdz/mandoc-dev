@@ -135,8 +135,10 @@ static	int		  woptions(char *, enum mandoc_os *, int *);
 static	int		  resolve_manpages(const struct mansearch *,
 				struct manpage **, size_t *, enum outmode,
 				int, char *[], const struct manconf *);
-static	void		  parse_and_output(struct process *, size_t);
-static	char		 *parse_and_output_libpager(void *, size_t, size_t *);
+static	void		  parse_and_output(struct process *,
+				struct libpager_update *);
+static	int		  parse_and_output_libpager(void *,
+				struct libpager_update *);
 
 static	const int sec_prios[] = {1, 4, 5, 8, 6, 3, 7, 2, 9};
 static	char		  help_arg[] = "help";
@@ -763,7 +765,7 @@ main(int argc, char *argv[])
 			    conf.output.pagerhead,
 			    conf.output.pagerfoot);
 		} else if (ressz > 0)
-			parse_and_output(&process, 0);
+			parse_and_output(&process, NULL);
 
 		if (startdir != -1)
 			close(startdir);
@@ -1325,6 +1327,8 @@ parse_and_output_single_raw(struct process *p, int fd, int synopsis_only)
 	int		 lno = 0, /* line number */
 			 print = 0; /* whether to print line */
 
+	/* XXX: is this necessary? */
+
 	if (fflush(p->outst->out) == EOF) {
 		mandoc_msg(MANDOCERR_FFLUSH, 0, 0, "%s", strerror(errno));
 		goto done;
@@ -1364,6 +1368,7 @@ parse_and_output_single_raw(struct process *p, int fd, int synopsis_only)
 			}
 		}
 	}
+
 	if (ferror(stream))
 		mandoc_msg(MANDOCERR_GETLINE, lno, 0, "%s",
 		    strerror(errno));
@@ -1418,6 +1423,15 @@ parse_and_output_single(struct process *p, size_t i)
 
 	/* Either route to parse/outputting the source, or the raw. */
 
+	/*
+	 * FIXME: catman pages should have a roff_meta to pass to
+	 * libpager for formatting AND to update p->outst->outdata with
+	 * the current output line number.  However, in this design,
+	 * that will also mean that they need a parse buffer for quick
+	 * outputting.  This makes sense: we'll want eventually to cache
+	 * the output because of the ANSI/BS-encoding conversion.
+	 */
+
 	if (p->resmetas[i] != NULL) {
 		assert(fd == -1);
 		output_single_source(p, p->resmetas[i]);
@@ -1452,18 +1466,21 @@ parse_and_output_single(struct process *p, size_t i)
 }
 
 /*
- * Parse and output all results in "p" constrained to width "width", if
- * non-zero.  This can be called any number of times to refresh output.
- * If at any point errors occur during parsing, the function will simply
- * stop processing and stash the error in the global return code. 
+ * Parse and output all results in "p", optionally with constraints
+ * given in "req" from libpager.  This function can be called any number
+ * of times to refresh output.  If at any point errors occur during
+ * parsing, the function will simply stop processing and stash the error
+ * in the global return code. 
  */
 static void
-parse_and_output(struct process *p, size_t width)
+parse_and_output(struct process *p, struct libpager_update *req)
 {
 	size_t		 i, ipath;
 
-	if (width)
-		p->conf->output.width_visible = width;
+	/* Request comes with a new visible width. */
+
+	if (req != NULL)
+		p->conf->output.width_visible = req->width;
 
 	/* Reset amount of output. */
 
@@ -1494,27 +1511,49 @@ parse_and_output(struct process *p, size_t width)
 			break;
 	}
 
+	/*
+	 * Is there a request for data coming from libpager?  If so,
+	 * satisfy it now before freeing the output data.  In case this
+	 * was only called (only) with a catman, outdata will be NULL.
+	 */
+
+	if (req != NULL) {
+		assert(p->outst->outtype <= OUTT_UTF8);
+		if (p->outst->outdata != NULL)
+			terminal_detach_pages(p->outst->outdata,
+			    &req->pages, &req->pagesz);
+	}
+
 	outdata_free(p->outst);
 }
 
-static char *
-parse_and_output_libpager(void *arg, size_t width, size_t *size)
+static int
+parse_and_output_libpager(void *arg, struct libpager_update *req)
 {
 	struct process	*p = arg;
 
 	/* Clear whatever's currently in the buffer. */
 
 	rewind(p->outst->out);
-	fflush(p->outst->out);
+	if (fflush(p->outst->out) == EOF)
+		return -1;
 
 	/* Parse into the buffer, then flush. */
 
-	parse_and_output(p, width);
-	fputc('\n', p->outst->out);
-	fflush(p->outst->out);
+	parse_and_output(p, req);
 
-	*size = p->outst->memstream_size;
-	return p->outst->memstream;
+	if (p->outst->wstop && mandoc_msg_getrc() != MANDOCLEVEL_OK)
+		return -1;
+
+	if (fputc('\n', p->outst->out) == EOF ||
+	    fflush(p->outst->out) == EOF)
+		return -1;
+
+	/* Set data. */
+
+	req->content = p->outst->memstream;
+	req->contentsz = p->outst->memstream_size;
+	return 0;
 }
 
 /*

@@ -32,6 +32,8 @@
 #include <wchar.h>
 #include <wctype.h>
 
+#include "main.h"
+#include "roff.h"
 #include "libpager.h"
 
 static volatile sig_atomic_t sigwinch;
@@ -49,8 +51,17 @@ enum pstate_res {
 	PSTATE_EXIT_RAW, /* exit keeping current buffer */
 };
 
+/*
+ * Data passed out of the underlying manpage.
+ */
+struct pstate_dat {
+	struct terminal_page 	*pages;
+	size_t			 pagesz;
+};
+
 struct pstate {
 	struct termios	  termios_input; /* original termios */
+	struct pstate_dat dat; /* manpage-specific information */
 	wchar_t		 *buf; /* input buffer (w/o NUL) */
 	size_t		  bufsz; /* total length of buffer */
 	size_t		  bufpos; /* position in buffer */
@@ -317,6 +328,7 @@ search_highlight(struct pstate *st, char **buf, size_t *bufsz)
 			 linesz, /* wchar length of current line */
 			 bufpos = 0, /* position in output buffer */
 			 ansisz; /* size of current word highlight */
+	wchar_t		 term; /* ANSI escape terminator */
 
 	if (st->search_ressz == 0)
 		return 0;
@@ -358,19 +370,40 @@ search_highlight(struct pstate *st, char **buf, size_t *bufsz)
 		for (vis = pos = 0; pos <= linesz - sz; ) {
 			/*
 			 * Invisible ANSI escape: skip to the end.
-			 * FIXME: OCS8.
+			 * The "end" is defined as to whether this is
+			 * CSI or OSC.  For CSI, we only accept "m"
+			 * termination.  For OSC, backslash.
+			 * If neither, skip the opener.
 			 */
 
-			if (line[pos] == L'\e') {
+			if (line[pos] == L'\e' &&
+			    pos + 1 <= linesz - sz) {
+				term = line[pos + 1] == '[' ? L'm' :
+				    line[pos + 1] == ']' ? L'\\' :
+				    L'\0';
+				if (term == L'\0') {
+					pos++;
+					continue;
+				}
 				pos++;
 				while (line[pos] != L'\0' &&
-				    line[pos] != L'm')
+				    line[pos] != term)
 					pos++;
 				if (line[pos] == L'\0')
 					break;
 				pos++;
 				continue;
+			} else if (line[pos] == L'\e') {
+				pos++;
+				continue;
 			}
+
+			/*
+			 * The meat of this whole function: check
+			 * whether the current word at the current
+			 * position matches the search string.  If it
+			 * doesn't, advance and continue.
+			 */
 
 			if (wcsncmp(&line[pos], st->search_buf_wc,
 			    sz) != 0) {
@@ -386,7 +419,8 @@ search_highlight(struct pstate *st, char **buf, size_t *bufsz)
 			 */
 
 			ansisz = snprintf(ansibuf, sizeof(ansibuf),
-			    "\e[%zu;%zuH\e[7m", (j - st->linepos) + 1,
+			    "\e[%zu;%zuH\e[7m",
+			    (j - (st->linepos - st->topmargin)) + 1,
 			    vis + 1);
 
 			/* Allocate buffer space and concatenate. */
@@ -999,10 +1033,31 @@ format_line(struct pstate *st, const char *fmt, char **status,
 			 sz, /* bytes remaining in "cp" */
 			 inputs = 0, /* number of $input */
 			 spans = 0; /* number of $span */
+	const struct terminal_page *page = NULL; /* current page */
+	const struct terminal_section *section = NULL; /* current section */
 
 	assert(fmt != NULL);
 	cp = fmt;
 	sz = strlen(fmt);
+
+	/*
+	 * Find out what page and section we're in.  TODO: this could be
+	 * faster with search bisection.
+	 */
+
+	if (st->dat.pagesz > 0) {
+		for (i = 0; i < st->dat.pagesz - 1; i++)
+			if (st->linepos < st->dat.pages[i + 1].line)
+				break;
+		page = &st->dat.pages[i];
+		assert(page != NULL);
+		if (page->sectionsz > 0) {
+			for (i = 0; i < page->sectionsz - 1; i++)
+				if (st->linepos < page->sections[i + 1].line)
+					break;
+			section = &page->sections[i];
+		}
+	}
 	
 	/* Start with replacing fields with inflexible content. */
 
@@ -1044,6 +1099,26 @@ format_line(struct pstate *st, const char *fmt, char **status,
 				    (double)st->linesz * 100.0));
 			format_puts(st, status, statussz, &pos,
 			    &vis, nbuf);
+			continue;
+		} else if (format_eq(&cp, &sz, "$manpage-msec", 13)) {
+			if (page != NULL)
+				format_puts(st, status, statussz, &pos,
+				    &vis, page->meta->msec);
+			continue;
+		} else if (format_eq(&cp, &sz, "$manpage-title", 14)) {
+			if (page != NULL)
+				format_puts(st, status, statussz, &pos,
+				    &vis, page->meta->title);
+			continue;
+		} else if (format_eq(&cp, &sz, "$manpage-volume", 15)) {
+			if (page != NULL)
+				format_puts(st, status, statussz, &pos,
+				    &vis, page->meta->vol);
+			continue;
+		} else if (format_eq(&cp, &sz, "$manpage-sec", 12)) {
+			if (section != NULL)
+				format_puts(st, status, statussz, &pos,
+				    &vis, section->name);
 			continue;
 		} else if (format_eq(&cp, &sz, "$span", 5)) {
 			spans++;
@@ -1199,35 +1274,62 @@ window_resize(char **window, size_t *windowsz, size_t nsz)
 	return 1;
 }
 
+static void
+free_dat(struct pstate *ps)
+{
+	terminal_free_pages(ps->dat.pages, ps->dat.pagesz);
+	ps->dat.pages = NULL;
+	ps->dat.pagesz = 0;
+}
+
 /*
- * Read the formatted manpage, convert to wide-character, and parse out
+ * Read the formatted content, convert to wide-character, and parse out
  * lines.  The wide-character format is used throughout the pager to
  * determine (e.g.) column offsets, while the given multibyte format is
- * used when serialising directly into the window.
+ * used when serialising directly into the window.  Returns zero on
+ * failure, non-zero on success.
  */
 static int
-read_manpage(const struct libpager *pager, struct pstate *st)
+request_content(const struct libpager *pager, struct pstate *st)
 {
-	void		*p;
-	char		*data;
-	size_t	 	 i, j, wdatasz, datasz;
+	void			*p; /* temporary */
+	int			 c; /* return code */
+	size_t			 i, j,
+				 wdatasz; /* st->wdata length */
+	struct libpager_update	 req; /* update request */
 
-	data = pager->process(pager->arg, st->width, &datasz);
-	
+	memset(&req, 0, sizeof(struct libpager_update));
+	req.width = st->width;
+
+	/*
+	 * Free local data, update content, then copy-in before checking
+	 * for exit code.  This is because the error might be set
+	 * *after* copying over the data.
+	 */
+
+	free_dat(st);
+	c = pager->process(pager->arg, &req);
+	st->dat.pages = req.pages;
+	st->dat.pagesz = req.pagesz;
+	if (c == -1)
+		return 0;
+
 	/*
 	 * The buffer must be eoln terminated.
 	 * Strip the trailing newlines, leaving at least one NUL.
 	 */
 
-	if (datasz == 0 || data[datasz - 1] != '\n')
+	if (req.contentsz == 0 ||
+	    req.content[req.contentsz - 1] != '\n')
 		return 0;
-	while (datasz > 0 && data[datasz - 1] == '\n')
-		data[--datasz] = '\0';
-	if (datasz == 0)
+	while (req.contentsz > 0 &&
+	    req.content[req.contentsz - 1] == '\n')
+		req.content[--req.contentsz] = '\0';
+	if (req.contentsz == 0)
 		return 0;
 
-	st->data = data;
-	st->enddata = &st->data[datasz];
+	st->data = req.content;
+	st->enddata = &st->data[req.contentsz];
 
 	/*
 	 * Convert into char.  The wide-character buffer is guaranteed
@@ -1254,7 +1356,7 @@ read_manpage(const struct libpager *pager, struct pstate *st)
 	 * the unmodified source, while "wlines" are NUL terminated.
 	 */
 
-	for (st->linesz = 1, i = 0; i < datasz; i++)
+	for (st->linesz = 1, i = 0; i < req.contentsz; i++)
 		if (st->data[i] == '\n')
 			st->linesz++;
 	p = reallocarray(st->lines, st->linesz, sizeof(char *));
@@ -1266,7 +1368,7 @@ read_manpage(const struct libpager *pager, struct pstate *st)
 		return 0;
 	st->wlines = p;
 	st->lines[0] = st->data;
-	for (i = 0, j = 1; i < datasz; i++) {
+	for (i = 0, j = 1; i < req.contentsz; i++) {
 		if (st->data[i] != '\n')
 			continue;
 		assert(j < st->linesz);
@@ -1447,7 +1549,7 @@ libpager_run(const struct libpager *pager, const char *header,
 			 */
 
 			if (oldwidth != st.width &&
-			    (!read_manpage(pager, &st) ||
+			    (!request_content(pager, &st) ||
 			     search_text(&st) == PSTATE_ERROR))
 				goto err;
 
@@ -1656,6 +1758,7 @@ out_init: /* Jump here if the terminal state was not changed. */
 	free(st.wlines);
 	free(st.buf);
 	free(st.rawbuf);
+	free_dat(&st);
 	search_free(&st);
 	search_res_free(&st);
 	free(st.usermessage);
