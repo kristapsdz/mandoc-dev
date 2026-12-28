@@ -24,10 +24,12 @@
 .Nm mparse_alloc ,
 .Nm mparse_copy ,
 .Nm mparse_free ,
+.Nm mparse_free_detached ,
 .Nm mparse_open ,
 .Nm mparse_readfd ,
 .Nm mparse_reset ,
-.Nm mparse_result
+.Nm mparse_result ,
+.Nm mparse_result_detach
 .Nd mandoc macro compiler library
 .Sh SYNOPSIS
 .In sys/types.h
@@ -50,6 +52,11 @@
 .Fa "struct mparse *parse"
 .Fc
 .Ft void
+.Fo mparse_free_detached
+.Fa "struct roff_meta **metas"
+.Fa "size_t sz"
+.Fc
+.Ft void
 .Fo mparse_copy
 .Fa "const struct mparse *parse"
 .Fc
@@ -63,6 +70,7 @@
 .Fa "struct mparse *parse"
 .Fa "int fd"
 .Fa "const char *fname"
+.Fa "int catman"
 .Fc
 .Ft void
 .Fo mparse_reset
@@ -70,6 +78,10 @@
 .Fc
 .Ft struct roff_meta *
 .Fo mparse_result
+.Fa "struct mparse *parse"
+.Fc
+.Ft struct roff_meta *
+.Fo mparse_result_detach
 .Fa "struct mparse *parse"
 .Fc
 .In roff.h
@@ -87,6 +99,7 @@
 .In mandoc.h
 .In man.h
 .Vt extern const char * const * man_macronames;
+.In cat.h
 .Sh DESCRIPTION
 The
 .Nm mandoc
@@ -125,7 +138,9 @@ close it with
 .Xr close 2 ;
 .It
 retrieve the syntax tree with
-.Fn mparse_result ;
+.Fn mparse_result
+or
+.Fn mparse_result_detach ;
 .It
 if information about the validity of the input is needed, fetch it with
 .Fn mparse_updaterc ;
@@ -253,7 +268,9 @@ When the
 .Dv MARSE_VALIDATE
 bit is set,
 .Fn mparse_result
-runs the validation functions before returning the syntax tree.
+and
+.Fn mparse_result_detach
+run the validation functions before returning the syntax tree.
 This is almost always required, except in certain debugging scenarios,
 for example to dump unvalidated syntax trees.
 .It Ar os_e
@@ -294,6 +311,10 @@ Declared in
 .In mandoc.h ,
 implemented in
 .Pa read.c .
+.It Fn mparse_free_detached
+Free an array of results detached with
+.Fn mparse_result_detach .
+Also frees the array pointer itself.
 .It Fn mparse_copy
 Dump a copy of the input to the standard output; used for
 .Fl man T Ns Cm man .
@@ -325,6 +346,9 @@ or
 .Fn mparse_open .
 Pass the associated filename in
 .Va fname .
+If
+.Va catman
+is >0, parsed as a pre-formatted manpage.
 This function may be called multiple times with different parameters; however,
 .Xr close 2
 and
@@ -348,6 +372,15 @@ Declared in
 .In mandoc.h ,
 implemented in
 .Pa read.c .
+.It Fn mparse_result_detach
+Like
+.Fn mparse_result ,
+but detaches the parsed document so that it survives
+.Fn mparse_free
+and
+.Fn mparse_reset .
+Free arrays of detached results with
+.Fn mparse_free_detached .
 .El
 .Ss Variables
 .Bl -ohang

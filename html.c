@@ -944,6 +944,13 @@ print_text(struct html *h, const char *word)
 }
 
 void
+print_char(struct html *h, char ch)
+{
+	if (print_escape(h, ch) == 0)
+		print_byte(h, ch);
+}
+
+void
 print_tagged_text(struct html *h, const char *word, struct roff_node *n)
 {
 	struct tag	*t;

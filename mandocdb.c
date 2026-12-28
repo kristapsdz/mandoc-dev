@@ -1295,7 +1295,7 @@ mpages_merge(struct dba *dba, struct mparse *mp)
 		 * code, unless it is known to be formatted.
 		 */
 		if (mlink->dform != FORM_CAT || mlink->fform != FORM_CAT) {
-			mparse_readfd(mp, fd, mlink->file);
+			mparse_readfd(mp, fd, mlink->file, -1);
 			close(fd);
 			fd = -1;
 			meta = mparse_result(mp);

@@ -1195,11 +1195,11 @@ parse_single(struct process *p, size_t i)
 {
 	int	 	  fd; /* document source (stdin or opened) */
 	const char	 *file = p->res[i].file; /* filename or NULL */
-	const int	  raw = p->res[i].form != FORM_SRC;
+	const int	  catman = p->res[i].form != FORM_SRC;
 
 	/*
 	 * Open the document for parsing, then actually run it through
-	 * the parser; or, if in raw mode, scan it into catman.
+	 * the parser; or, if in catman mode, scan it into catman.
 	 */
 
 	mparse_reset(p->mp);
@@ -1221,10 +1221,7 @@ parse_single(struct process *p, size_t i)
 	if (file == NULL)
 		file = "<stdin>";
 
-	if (raw)
-		mparse_raw_readfd(p->mp, fd, file);
-	else
-		mparse_readfd(p->mp, fd, file);
+	mparse_readfd(p->mp, fd, file, catman ? 1 : -1);
 
 	if (fd != STDIN_FILENO)
 		close(fd);
@@ -1329,6 +1326,9 @@ output_single_source(struct process *p, const struct roff_meta *meta)
 
 	if (meta->macroset == MACROSET_CAT) {
 		switch (p->outst->outtype) {
+		case OUTT_HTML:
+			html_cat(p->outst->outdata, meta);
+			break;
 		case OUTT_ASCII:
 		case OUTT_UTF8:
 		case OUTT_LOCALE:

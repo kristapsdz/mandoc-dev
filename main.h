@@ -43,6 +43,7 @@ struct	terminal_page {
 void		 *html_alloc(const struct manoutput *);
 void		  html_apropos(void *, const struct manpage *, size_t,
 			const struct manpaths *);
+void		  html_cat(void *, const struct roff_meta *);
 void		  html_mdoc(void *, const struct roff_meta *);
 void		  html_man(void *, const struct roff_meta *);
 void		  html_reset(void *);

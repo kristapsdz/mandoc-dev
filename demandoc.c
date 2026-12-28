@@ -124,7 +124,7 @@ pmandoc(struct mparse *mp, int fd, const char *fn, int list)
 	struct roff_meta	*meta;
 	int		 line, col;
 
-	mparse_readfd(mp, fd, fn);
+	mparse_readfd(mp, fd, fn, -1);
 	close(fd);
 	meta = mparse_result(mp);
 	line = 1;

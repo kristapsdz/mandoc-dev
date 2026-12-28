@@ -4,6 +4,7 @@ apropos_term.o: apropos_term.c config.h roff.h out.h term.h manconf.h mansearch.
 arch.o: arch.c config.h roff.h
 att.o: att.c config.h roff.h libmdoc.h
 cat_term.o: cat_term.c config.h mandoc_aux.h mandoc_dbg.h mandoc.h roff.h out.h term.h main.h
+cat_validate.o: cat_validate.c config.h mandoc_aux.h mandoc_dbg.h mandoc.h roff.h cat.h roff_int.h
 catman.o: catman.c config.h compat_fts.h
 cgi.o: cgi.c config.h mandoc_aux.h mandoc_dbg.h mandoc.h roff.h mdoc.h man.h mandoc_parse.h main.h manconf.h mansearch.h cgi.h
 chars.o: chars.c config.h mandoc.h mandoc_aux.h mandoc_dbg.h mandoc_ohash.h compat_ohash.h libmandoc.h
@@ -68,7 +69,7 @@ mdoc_validate.o: mdoc_validate.c config.h mandoc_aux.h mandoc_dbg.h mandoc.h man
 msec.o: msec.c config.h mandoc.h libmandoc.h msec.in
 out.o: out.c config.h mandoc_aux.h mandoc_dbg.h mandoc.h tbl.h out.h
 preconv.o: preconv.c config.h mandoc.h roff.h mandoc_parse.h libmandoc.h
-read.o: read.c config.h mandoc_aux.h mandoc_dbg.h mandoc.h roff.h mdoc.h man.h mandoc_parse.h libmandoc.h roff_int.h tag.h
+read.o: read.c config.h mandoc_aux.h mandoc_dbg.h mandoc.h roff.h cat.h mdoc.h man.h mandoc_parse.h libmandoc.h roff_int.h tag.h
 roff.o: roff.c config.h mandoc_aux.h mandoc_dbg.h mandoc_ohash.h compat_ohash.h mandoc.h roff.h mandoc_parse.h libmandoc.h roff_int.h tbl_parse.h eqn_parse.h predefs.in
 roff_escape.o: roff_escape.c mandoc.h roff.h roff_int.h
 roff_html.o: roff_html.c config.h mandoc.h roff.h out.h html.h

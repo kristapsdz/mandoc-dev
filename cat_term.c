@@ -54,7 +54,8 @@ terminal_cat(void *arg, const struct roff_meta *mdoc)
 
 	assert(mdoc->catman != NULL);
 
-	if ((stream = fmemopen(mdoc->catman, strlen(mdoc->catman), "r")) == NULL) {
+	stream = fmemopen(mdoc->catman, strlen(mdoc->catman), "r");
+	if (stream == NULL) {
 		mandoc_msg(MANDOCERR_FDOPEN, 0, 0, "%s", strerror(errno));
 		goto done;
 	}

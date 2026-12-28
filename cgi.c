@@ -77,10 +77,9 @@ static	void		 parse_path_info(struct req *, const char *);
 static	void		 parse_query_string(struct req *, const char *);
 static	int		 resp_begin_html(int, const char *, const char *);
 static	void		 resp_begin_http(int, const char *);
-static	int		 resp_catman(const struct req *, const char *, int);
 static	int		 resp_copy(const char *, int *);
 static	void		 resp_end_html(void);
-static	int		 resp_format(const struct req *, const char *, int);
+static	int		 resp_format(const struct req *, const char *, int, int);
 static	void		 resp_searchform(const struct req *, enum focus);
 static	int		 resp_show(const struct req *, const char *, int);
 static	void		 set_query_attr(char **, char **);
@@ -842,178 +841,9 @@ pg_searchres(const struct req *req, struct manpage *r, size_t sz)
 	return EXIT_SUCCESS;
 }
 
-/*
- * FIXME: REMOVE THIS.  This logic has been pushed into the parse
- * sequence of mparse_raw_readfd() (which will eventually just be
- * mparse_readfd()) with its own cat_html, so this entire function can
- * be avoided.
- */
 static int
-resp_catman(const struct req *req, const char *file, int html_begun)
-{
-	FILE		*f;
-	char		*p;
-	size_t		 sz;
-	ssize_t		 len;
-	int		 i;
-	int		 italic, bold;
-
-	if ((f = fopen(file, "r")) == NULL) {
-		if (html_begun) {
-			puts("<p role=\"doc-notice\">"
-			     "Internal Server Error</p>");
-			resp_end_html();
-		} else
-			pg_error_badrequest(
-			    "You specified an invalid manual file.");
-		return EXIT_FAILURE;
-	}
-
-#if HAVE_PLEDGE
-	if (pledge("stdio", NULL) == -1) {
-		warn("pledge");
-		if (html_begun) {
-			puts("<p role=\"doc-notice\">"
-			     "Internal Server Error</p>");
-			resp_end_html();
-		} else
-			pg_error_internal();
-		return EXIT_FAILURE;
-	}
-#endif
-
-	if (html_begun == 0) {
-		if (resp_begin_html(200, NULL, file) == 0)
-			puts("<header>");
-		resp_searchform(req, FOCUS_NONE);
-		puts("</header>");
-	}
-	puts("<div class=\"catman\">\n"
-	     "<pre>");
-
-	p = NULL;
-	sz = 0;
-
-	while ((len = getline(&p, &sz, f)) != -1) {
-		bold = italic = 0;
-		for (i = 0; i < len - 1; i++) {
-			/*
-			 * This means that the catpage is out of state.
-			 * Ignore it and keep going (although the
-			 * catpage is bogus).
-			 */
-
-			if ('\b' == p[i] || '\n' == p[i])
-				continue;
-
-			/*
-			 * Print a regular character.
-			 * Close out any bold/italic scopes.
-			 * If we're in back-space mode, make sure we'll
-			 * have something to enter when we backspace.
-			 */
-
-			if ('\b' != p[i + 1]) {
-				if (italic)
-					printf("</i>");
-				if (bold)
-					printf("</b>");
-				italic = bold = 0;
-				html_putchar(p[i]);
-				continue;
-			} else if (i + 2 >= len)
-				continue;
-
-			/* Italic mode. */
-
-			if ('_' == p[i]) {
-				if (bold)
-					printf("</b>");
-				if ( ! italic)
-					printf("<i>");
-				bold = 0;
-				italic = 1;
-				i += 2;
-				html_putchar(p[i]);
-				continue;
-			}
-
-			/*
-			 * Handle funny behaviour troff-isms.
-			 * These grok'd from the original man2html.c.
-			 */
-
-			if (('+' == p[i] && 'o' == p[i + 2]) ||
-					('o' == p[i] && '+' == p[i + 2]) ||
-					('|' == p[i] && '=' == p[i + 2]) ||
-					('=' == p[i] && '|' == p[i + 2]) ||
-					('*' == p[i] && '=' == p[i + 2]) ||
-					('=' == p[i] && '*' == p[i + 2]) ||
-					('*' == p[i] && '|' == p[i + 2]) ||
-					('|' == p[i] && '*' == p[i + 2]))  {
-				if (italic)
-					printf("</i>");
-				if (bold)
-					printf("</b>");
-				italic = bold = 0;
-				putchar('*');
-				i += 2;
-				continue;
-			} else if (('|' == p[i] && '-' == p[i + 2]) ||
-					('-' == p[i] && '|' == p[i + 1]) ||
-					('+' == p[i] && '-' == p[i + 1]) ||
-					('-' == p[i] && '+' == p[i + 1]) ||
-					('+' == p[i] && '|' == p[i + 1]) ||
-					('|' == p[i] && '+' == p[i + 1]))  {
-				if (italic)
-					printf("</i>");
-				if (bold)
-					printf("</b>");
-				italic = bold = 0;
-				putchar('+');
-				i += 2;
-				continue;
-			}
-
-			/* Bold mode. */
-
-			if (italic)
-				printf("</i>");
-			if ( ! bold)
-				printf("<b>");
-			bold = 1;
-			italic = 0;
-			i += 2;
-			html_putchar(p[i]);
-		}
-
-		/*
-		 * Clean up the last character.
-		 * We can get to a newline; don't print that.
-		 */
-
-		if (italic)
-			printf("</i>");
-		if (bold)
-			printf("</b>");
-
-		if (i == len - 1 && p[i] != '\n')
-			html_putchar(p[i]);
-
-		putchar('\n');
-	}
-	free(p);
-
-	puts("</pre>\n"
-	     "</div>");
-	resp_end_html();
-
-	fclose(f);
-	return EXIT_SUCCESS;
-}
-
-static int
-resp_format(const struct req *req, const char *file, int html_begun)
+resp_format(const struct req *req, const char *file, int html_begun,
+    int catman)
 {
 	struct manoutput conf;
 	struct mparse	*mp;
@@ -1036,7 +866,7 @@ resp_format(const struct req *req, const char *file, int html_begun)
 			    "You specified an invalid manual file.");
 		goto out;
 	}
-	mparse_readfd(mp, fd, file);
+	mparse_readfd(mp, fd, file, catman ? 1 : -1);
 	close(fd);
 
 #if HAVE_PLEDGE
@@ -1071,7 +901,7 @@ resp_format(const struct req *req, const char *file, int html_begun)
 	if (meta->macroset == MACROSET_MDOC)
 		html_mdoc(vp, meta);
 	else if (meta->macroset == MACROSET_CAT)
-		/* TODO */
+		html_cat(vp, meta);
 	else
 		html_man(vp, meta);
 	resp_end_html();
@@ -1090,14 +920,10 @@ resp_format(const struct req *req, const char *file, int html_begun)
 static int
 resp_show(const struct req *req, const char *file, int html_begun)
 {
-
 	if ('.' == file[0] && '/' == file[1])
 		file += 2;
 
-	if ('c' == *file)
-		return resp_catman(req, file, html_begun);
-	else
-		return resp_format(req, file, html_begun);
+	return resp_format(req, file, html_begun, 'c' == *file);
 }
 
 /*

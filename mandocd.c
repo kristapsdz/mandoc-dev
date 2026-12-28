@@ -285,10 +285,10 @@ process(struct mparse *parser, enum outt outtype, void *formatter)
 {
 	struct roff_meta *meta;
 
-	mparse_readfd(parser, STDIN_FILENO, "<unixfd>");
-	meta = mparse_result(parser);
-
 	/* TODO: MACROSET_CAT. */
+
+	mparse_readfd(parser, STDIN_FILENO, "<unixfd>", -1);
+	meta = mparse_result(parser);
 
 	if (meta->macroset == MACROSET_MDOC) {
 		switch (outtype) {

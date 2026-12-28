@@ -42,6 +42,7 @@
 #include "mandoc_aux.h"
 #include "mandoc.h"
 #include "roff.h"
+#include "cat.h"
 #include "mdoc.h"
 #include "man.h"
 #include "mandoc_parse.h"
@@ -390,7 +391,7 @@ rerun:
 				goto out;
 			}
 			if ((fd = mparse_open(curp, ln.buf + of)) != -1) {
-				mparse_readfd(curp, fd, ln.buf + of);
+				mparse_readfd(curp, fd, ln.buf + of, -1);
 				close(fd);
 			} else {
 				mandoc_msg(MANDOCERR_SO_FAIL,
@@ -564,86 +565,34 @@ mparse_end(struct mparse *curp)
 }
 
 /*
- * Like mparse_readfd(), except directly consuming input into the
- * "catman" buffer in curp->man->meta.
- */
-void
-mparse_raw_readfd(struct mparse *curp, int fd, const char *filename)
-{
-	struct buf	 blk;
-	const char	*cp,
-	      		*title = NULL,
-			*msec = NULL;
-	size_t		 i,
-			 titlesz = 0,
-			 msecsz = 0;
-	int		 with_mmap;
-
-	if ((cp = strrchr(filename, '.')) != NULL &&
-            cp[1] >= '0' && cp[1] <= '9')
-                curp->man->filesec = cp[1];
-        else
-                curp->man->filesec = '\0';
-
-	curp->man->meta.macroset = MACROSET_CAT;
-
-	/* Read entire file into memory. */
-
-	if (read_whole_file(curp, fd, &blk, &with_mmap) == -1)
-		return;
-
-	/* FIXME: move into cat_validate(). */
-
-	/* Maybe parse out title and manual section. */
-
-	for (i = 0; i < blk.sz; i++)
-		if (blk.buf[i] == '\n' || blk.buf[i] != ' ')
-			break;
-	title = &blk.buf[i];
-	for ( ; i < blk.sz; i++, titlesz++)
-		if (blk.buf[i] == '\n' || blk.buf[i] == '(')
-			break;
-	if (i < blk.sz && blk.buf[i] == '(') {
-		msec = &blk.buf[++i];
-		for ( ; i < blk.sz; i++, msecsz++)
-			if (blk.buf[i] == '\n' || blk.buf[i] == ')')
-				break;
-	}
-
-	/* Assign metadata to object. */
-
-	if (msecsz > 0)
-		curp->man->meta.msec = mandoc_strndup(msec, msecsz);
-	if (titlesz > 0)
-		curp->man->meta.title = mandoc_strndup(title, titlesz);
-	curp->man->meta.catman = mandoc_strndup(blk.buf, blk.sz);
-
-	if (with_mmap)
-		munmap(blk.buf, blk.sz);
-	else
-		free(blk.buf);
-}
-
-/*
  * Read the whole file into memory and call the parsers.
  * Called recursively when an .so request is encountered.
+ * If "catman" is positive, the file is assumed to be a catman; if zero,
+ * it's tested for catman-ness (NOT YET IMPLEMENTED, RESOLVES ALWAYS TO
+ * NON-CATMAN).  If -1, catman is not assumed.
  */
 void
-mparse_readfd(struct mparse *curp, int fd, const char *filename)
+mparse_readfd(struct mparse *curp, int fd, const char *filename,
+    int catman)
 {
-	static int	 recursion_depth;
-
-	struct buf	 blk;
-	struct buf	*save_primary;
-	const char	*save_filename, *cp;
-	size_t		 offset;
-	int		 save_filenc, save_lineno;
-	int		 with_mmap;
+	static int	 recursion_depth; /* .so depth */
+	struct buf	 blk; /* read content of current file */
+	struct buf	*save_primary; /* current primary blk */
+	const char	*save_filename, /* current file */
+	      		*cp;
+	size_t		 offset; /* BOM */
+	int		 save_filenc, /* current file encoding */
+			 save_lineno; /* current line number */
+	int		 with_mmap; /* blk is from mmap */
 
 	if (recursion_depth > 64) {
 		mandoc_msg(MANDOCERR_ROFFLOOP, curp->line, 0, NULL);
 		return;
-	} else if (recursion_depth == 0 &&
+	}
+
+	/* The filesec is used during mdoc/man validation. */
+	
+	if (recursion_depth == 0 &&
 	    (cp = strrchr(filename, '.')) != NULL &&
             cp[1] >= '1' && cp[1] <= '9')
                 curp->man->filesec = cp[1];
@@ -653,34 +602,41 @@ mparse_readfd(struct mparse *curp, int fd, const char *filename)
 	if (read_whole_file(curp, fd, &blk, &with_mmap) == -1)
 		return;
 
-	/*
-	 * Save some properties of the parent file.
-	 */
+	/* Save some properties of the parent file. */
 
 	save_primary = curp->primary;
 	save_filenc = curp->filenc;
 	save_lineno = curp->line;
 	save_filename = mandoc_msg_getinfilename();
 
-	curp->primary = &blk;
-	curp->filenc = curp->options & (MPARSE_UTF8 | MPARSE_LATIN1);
-	curp->line = 1;
-	mandoc_msg_setinfilename(filename);
-
-	/* Skip an UTF-8 byte order mark. */
-	if (curp->filenc & MPARSE_UTF8 && blk.sz > 2 &&
-	    (unsigned char)blk.buf[0] == 0xef &&
-	    (unsigned char)blk.buf[1] == 0xbb &&
-	    (unsigned char)blk.buf[2] == 0xbf) {
-		offset = 3;
-		curp->filenc &= ~MPARSE_LATIN1;
-	} else
-		offset = 0;
-
-	recursion_depth++;
-	mparse_buf_r(curp, blk, offset, 1);
-	if (--recursion_depth == 0)
+	if (catman > 0) {
+		curp->man->meta.macroset = MACROSET_CAT;
+		curp->man->meta.catman =
+		    mandoc_strndup(blk.buf, blk.sz);
 		mparse_end(curp);
+	} else {
+		curp->primary = &blk;
+		curp->filenc = curp->options &
+		    (MPARSE_UTF8 | MPARSE_LATIN1);
+		curp->line = 1;
+		mandoc_msg_setinfilename(filename);
+
+		/* Skip an UTF-8 byte order mark. */
+
+		if (curp->filenc & MPARSE_UTF8 && blk.sz > 2 &&
+		    (unsigned char)blk.buf[0] == 0xef &&
+		    (unsigned char)blk.buf[1] == 0xbb &&
+		    (unsigned char)blk.buf[2] == 0xbf) {
+			offset = 3;
+			curp->filenc &= ~MPARSE_LATIN1;
+		} else
+			offset = 0;
+
+		recursion_depth++;
+		mparse_buf_r(curp, blk, offset, 1);
+		if (--recursion_depth == 0)
+			mparse_end(curp);
+	}
 
 	/*
 	 * Clean up and restore saved parent properties.
@@ -818,7 +774,7 @@ mparse_result(struct mparse *curp)
 		if (curp->man->meta.macroset == MACROSET_MDOC)
 			mdoc_validate(curp->man);
 		else if (curp->man->meta.macroset == MACROSET_CAT)
-			/* TODO. */ ;
+			cat_validate(curp->man);
 		else
 			man_validate(curp->man);
 		tag_postprocess(curp->man, curp->man->meta.first);

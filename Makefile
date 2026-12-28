@@ -61,7 +61,9 @@ SRCS		 = apropos_html.c \
 		   apropos_term.c \
 		   arch.c \
 		   att.c \
+		   cat_html.c \
 		   cat_term.c \
+		   cat_validate.c \
 		   catman.c \
 		   cgi.c \
 		   chars.c \
@@ -156,6 +158,7 @@ DISTFILES	 = INSTALL \
 		   NEWS \
 		   TODO \
 		   apropos.1 \
+		   cat.h \
 		   catman.8 \
 		   cgi.h.example \
 		   compat_fts.h \
@@ -235,6 +238,8 @@ LIBMAN_OBJS	 = man.o \
 		   man_macro.o \
 		   man_validate.o
 
+LIBCAT_OBJS	 = cat_validate.o
+
 LIBMDOC_OBJS	 = att.o \
 		   lib.o \
 		   mdoc.o \
@@ -253,7 +258,8 @@ LIBROFF_OBJS	 = eqn.o \
 		   tbl_layout.o \
 		   tbl_opts.o
 
-LIBMANDOC_OBJS	 = $(LIBMAN_OBJS) \
+LIBMANDOC_OBJS	 = $(LIBCAT_OBJS) \
+		   $(LIBMAN_OBJS) \
 		   $(LIBMDOC_OBJS) \
 		   $(LIBROFF_OBJS) \
 		   $(DEBUG_OBJS) \
@@ -290,6 +296,7 @@ ALL_COBJS	 = compat_err.o \
 		   compat_vasprintf.o
 
 MANDOC_HTML_OBJS = apropos_html.o \
+		   cat_html.o \
 		   eqn_html.o \
 		   html.o \
 		   man_html.o \
@@ -408,7 +415,8 @@ WWW_MANS	 = apropos.1.html \
 		   man.cgi.8.html \
 		   mandocd.8.html
 
-WWW_INCS	 = eqn.h.html \
+WWW_INCS	 = cat.h.html \
+		   eqn.h.html \
 		   html.h.html \
 		   man.h.html \
 		   manconf.h.html \
@@ -511,7 +519,7 @@ liba-install: libmandoc.a
 libh-install:
 	mkdir -p $(DESTDIR)$(INCLUDEDIR)
 	$(INSTALL_LIB) eqn.h man.h mandoc.h mandoc_aux.h mandoc_parse.h \
-		mdoc.h roff.h tbl.h $(DESTDIR)$(INCLUDEDIR)
+		cat.h mdoc.h roff.h tbl.h $(DESTDIR)$(INCLUDEDIR)
 
 libman-install:
 	mkdir -p $(DESTDIR)$(MANDIR)/man3
@@ -574,6 +582,7 @@ uninstall:
 	rm -f $(DESTDIR)$(MANDIR)/man3/mansearch.3
 	rm -f $(DESTDIR)$(MANDIR)/man3/mchars_alloc.3
 	rm -f $(DESTDIR)$(MANDIR)/man3/tbl.3
+	rm -f $(DESTDIR)$(INCLUDEDIR)/cat.h
 	rm -f $(DESTDIR)$(INCLUDEDIR)/eqn.h
 	rm -f $(DESTDIR)$(INCLUDEDIR)/man.h
 	rm -f $(DESTDIR)$(INCLUDEDIR)/mandoc.h
