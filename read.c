@@ -352,6 +352,10 @@ rerun:
 		case ROFF_CONT:
 			if (curp->man->meta.macroset == MACROSET_NONE)
 				choose_parser(curp);
+			/*
+			 * We should never get here for catpages.
+			 */
+			assert(curp->man->meta.macroset != MACROSET_CAT);
 			if ((curp->man->meta.macroset == MACROSET_MDOC ?
 			     mdoc_parseln(curp->man, curp->line, ln.buf, of) :
 			     man_parseln(curp->man, curp->line, ln.buf, of)
@@ -539,9 +543,17 @@ read_whole_file(struct mparse *curp, int fd, struct buf *fb, int *with_mmap)
 	return retval;
 }
 
+/*
+ * Route through to the xxx_endparse() functions depending on our
+ * current macroset.  If the macroset hasn't been set, switch to man.
+ * This does nothing for MACROSET_CAT, which doesn't do anything special
+ * at the end of parsing.
+ */
 static void
 mparse_end(struct mparse *curp)
 {
+	if (curp->man->meta.macroset == MACROSET_CAT)
+		return;
 	if (curp->man->meta.macroset == MACROSET_NONE)
 		curp->man->meta.macroset = MACROSET_MAN;
 	roff_endparse(curp->roff);
@@ -549,6 +561,67 @@ mparse_end(struct mparse *curp)
 		mdoc_endparse(curp->man);
 	else
 		man_endparse(curp->man);
+}
+
+/*
+ * Like mparse_readfd(), except directly consuming input into the
+ * "catman" buffer in curp->man->meta.
+ */
+void
+mparse_raw_readfd(struct mparse *curp, int fd, const char *filename)
+{
+	struct buf	 blk;
+	const char	*cp,
+	      		*title = NULL,
+			*msec = NULL;
+	size_t		 i,
+			 titlesz = 0,
+			 msecsz = 0;
+	int		 with_mmap;
+
+	if ((cp = strrchr(filename, '.')) != NULL &&
+            cp[1] >= '0' && cp[1] <= '9')
+                curp->man->filesec = cp[1];
+        else
+                curp->man->filesec = '\0';
+
+	curp->man->meta.macroset = MACROSET_CAT;
+
+	/* Read entire file into memory. */
+
+	if (read_whole_file(curp, fd, &blk, &with_mmap) == -1)
+		return;
+
+	/* FIXME: move into cat_validate(). */
+
+	/* Maybe parse out title and manual section. */
+
+	for (i = 0; i < blk.sz; i++)
+		if (blk.buf[i] == '\n' || blk.buf[i] != ' ')
+			break;
+	title = &blk.buf[i];
+	for ( ; i < blk.sz; i++, titlesz++)
+		if (blk.buf[i] == '\n' || blk.buf[i] == '(')
+			break;
+	if (i < blk.sz && blk.buf[i] == '(') {
+		msec = &blk.buf[++i];
+		for ( ; i < blk.sz; i++, msecsz++)
+			if (blk.buf[i] == '\n' || blk.buf[i] == ')')
+				break;
+	}
+
+	/* Assign metadata to object. */
+
+	if (msecsz > 0)
+		curp->man->meta.msec = mandoc_strndup(msec, msecsz);
+	if (titlesz > 0)
+		curp->man->meta.title = mandoc_strndup(title, titlesz);
+	curp->man->meta.catman = mandoc_strndup(blk.buf, blk.sz);
+
+	if (with_mmap)
+		munmap(blk.buf, blk.sz);
+	else
+		free(blk.buf);
 }
 
 /*
@@ -744,6 +817,8 @@ mparse_result(struct mparse *curp)
 	if (curp->options & MPARSE_VALIDATE) {
 		if (curp->man->meta.macroset == MACROSET_MDOC)
 			mdoc_validate(curp->man);
+		else if (curp->man->meta.macroset == MACROSET_CAT)
+			/* TODO. */ ;
 		else
 			man_validate(curp->man);
 		tag_postprocess(curp->man, curp->man->meta.first);
@@ -763,7 +838,6 @@ mparse_result_detach(struct mparse *curp)
 	struct roff_meta	*meta;
 
 	meta = mandoc_malloc(sizeof(struct roff_meta));
-
 	*meta = *mparse_result(curp);
 	memset(&curp->man->meta, 0, sizeof(struct roff_meta));
 	return meta;

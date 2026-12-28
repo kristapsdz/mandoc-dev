@@ -64,6 +64,7 @@ void		  pspdf_free(void *);
 
 void		  terminal_apropos(void *, const struct manpage *, size_t,
 			const struct manpaths *, const struct manoutput *);
+void		  terminal_cat(void *, const struct roff_meta *);
 void		  terminal_mdoc(void *, const struct roff_meta *);
 void		  terminal_man(void *, const struct roff_meta *);
 void		  terminal_sepline(void *);

@@ -842,6 +842,12 @@ pg_searchres(const struct req *req, struct manpage *r, size_t sz)
 	return EXIT_SUCCESS;
 }
 
+/*
+ * FIXME: REMOVE THIS.  This logic has been pushed into the parse
+ * sequence of mparse_raw_readfd() (which will eventually just be
+ * mparse_readfd()) with its own cat_html, so this entire function can
+ * be avoided.
+ */
 static int
 resp_catman(const struct req *req, const char *file, int html_begun)
 {
@@ -1064,6 +1070,8 @@ resp_format(const struct req *req, const char *file, int html_begun)
 	meta->manpath = req->q.manpath;
 	if (meta->macroset == MACROSET_MDOC)
 		html_mdoc(vp, meta);
+	else if (meta->macroset == MACROSET_CAT)
+		/* TODO */
 	else
 		html_man(vp, meta);
 	resp_end_html();

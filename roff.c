@@ -831,6 +831,7 @@ roff_meta_free1(struct roff_man *man, struct roff_meta *meta)
 {
 	if (meta->first != NULL)
 		roff_node_delete(man, meta->first);
+	free(meta->catman);
 	free(meta->msec);
 	free(meta->vol);
 	free(meta->os);

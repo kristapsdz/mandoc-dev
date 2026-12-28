@@ -28,7 +28,8 @@ struct	eqn_box;
 enum	roff_macroset {
 	MACROSET_NONE = 0,
 	MACROSET_MDOC,
-	MACROSET_MAN
+	MACROSET_MAN,
+	MACROSET_CAT,
 };
 
 enum	roff_sec {
@@ -550,6 +551,7 @@ struct	roff_node {
 
 struct	roff_meta {
 	struct roff_node *first;   /* The first node parsed. */
+	char		 *catman;  /* Catman NUL-terminated (or NULL). */
 	char		 *msec;    /* Manual section, usually a digit. */
 	char		 *vol;     /* Manual volume title. */
 	char		 *os;      /* Operating system. */

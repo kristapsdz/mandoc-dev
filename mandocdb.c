@@ -1363,6 +1363,8 @@ mpages_merge(struct dba *dba, struct mparse *mp)
 				meta = NULL;
 		}
 
+		/* FIXME: MACROSET_CAT integration. */
+
 		assert(mpage->desc == NULL);
 		if (meta == NULL || meta->sodest != NULL) {
 			mpage->sec = mandoc_strdup(mlink->dsec);

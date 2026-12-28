@@ -61,6 +61,7 @@ SRCS		 = apropos_html.c \
 		   apropos_term.c \
 		   arch.c \
 		   att.c \
+		   cat_term.c \
 		   catman.c \
 		   cgi.c \
 		   chars.c \
@@ -298,6 +299,7 @@ MANDOC_HTML_OBJS = apropos_html.o \
 
 MANDOC_TERM_OBJS = apropos_markdown.o \
 		   apropos_term.o \
+		   cat_term.o \
 		   eqn_term.o \
 		   markdown.o \
 		   man_term.o \

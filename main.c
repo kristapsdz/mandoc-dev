@@ -135,10 +135,9 @@ static	int		  woptions(char *, enum mandoc_os *, int *);
 static	int		  resolve_manpages(const struct mansearch *,
 				struct manpage **, size_t *, enum outmode,
 				int, char *[], const struct manconf *);
-static	void		  parse_and_output(struct process *,
-				struct libpager_update *);
-static	int		  parse_and_output_libpager(void *,
-				struct libpager_update *);
+static	size_t		  parse(struct process *);
+static	void		  output(struct process *, struct libpager_update *);
+static	int		  output_libpager(void *, struct libpager_update *);
 
 static	const int sec_prios[] = {1, 4, 5, 8, 6, 3, 7, 2, 9};
 static	char		  help_arg[] = "help";
@@ -167,6 +166,7 @@ main(int argc, char *argv[])
 	char		*tagarg;	/* -O tag: default value. */
 	unsigned char	*uc;
 	size_t		 ressz;		/* Number of elements in res[]. */
+	size_t		 nressz = 0;	/* Elements parsed in res[]. */
 	size_t		 i;
 	int		 options;	/* Parser options. */
 	int		 show_usage;	/* Invalid argument: give up. */
@@ -744,6 +744,10 @@ main(int argc, char *argv[])
 		process.conf = &conf;
 		process.startdir = startdir;
 
+		/* Parse all of our manpages. */
+
+		nressz = parse(&process);
+
 		/*
 		 * If using the internal pager, set up the internal
 		 * pager context and route to its control.  It will exit
@@ -751,7 +755,8 @@ main(int argc, char *argv[])
 		 * pager failed), just pump to stdout.
 		 */
 
-		if (outst.use_pager < 0 && ressz > 0) {
+		if (outst.use_pager < 0 && nressz > 0) {
+			/* FIXME: drop rpath pledge? */
 			/* Force using ANSI encoding. */
 			free(conf.output.encoding);
 			conf.output.encoding = mandoc_strdup("ansi");
@@ -760,12 +765,12 @@ main(int argc, char *argv[])
 			pager.width_percent = conf.output.width_percent;
 			pager.width_max = conf.output.width_max;
 			pager.width_min = conf.output.width_min;
-			pager.process = parse_and_output_libpager;
+			pager.process = output_libpager;
 			libpager_run(&pager,
 			    conf.output.pagerhead,
 			    conf.output.pagerfoot);
-		} else if (ressz > 0)
-			parse_and_output(&process, NULL);
+		} else if (nressz > 0)
+			output(&process, NULL);
 
 		if (startdir != -1)
 			close(startdir);
@@ -806,14 +811,15 @@ out:
 		free(outst.memstream);
 	} else if (outst.use_pager > 0) {
 		/*
-		 * If we created our tag files, close everything out and
-		 * transfer control to the pager.
+		 * If we created our tag files (which includes the
+		 * output itself), close everything out and transfer
+		 * control to the pager.
 		 */
 		if (outst.tag_files != NULL) {
 			if (term_tag_close() != -1 &&
 			    conf.output.outfilename == NULL &&
 			    conf.output.tagfilename == NULL &&
-			    ressz > 0)
+			    nressz > 0)
 				run_pager(&outst, conf.output.tag);
 			term_tag_unlink();
 		}
@@ -1182,6 +1188,125 @@ fs_search(const struct mansearch *cfg, const struct manpaths *paths,
 }
 
 /*
+ * Parse a single manpage at index "i" of "p->res" into "p->resmetas".
+ */
+static void
+parse_single(struct process *p, size_t i)
+{
+	int	 	  fd; /* document source (stdin or opened) */
+	const char	 *file = p->res[i].file; /* filename or NULL */
+	const int	  raw = p->res[i].form != FORM_SRC;
+
+	/*
+	 * Open the document for parsing, then actually run it through
+	 * the parser; or, if in raw mode, scan it into catman.
+	 */
+
+	mparse_reset(p->mp);
+	mandoc_xr_reset();
+	mandoc_msg_setinfilename(file);
+
+	if (file != NULL) {
+		if ((fd = mparse_open(p->mp, file)) == -1) {
+			mandoc_msg(p->res[i].ipath == SIZE_MAX ?
+			    MANDOCERR_BADARG_BAD :
+			    MANDOCERR_OPEN,
+			    0, 0, "%s", strerror(errno));
+			mandoc_msg_setinfilename(NULL);
+			return;
+		}
+	} else
+		fd = STDIN_FILENO;
+
+	if (file == NULL)
+		file = "<stdin>";
+
+	if (raw)
+		mparse_raw_readfd(p->mp, fd, file);
+	else
+		mparse_readfd(p->mp, fd, file);
+
+	if (fd != STDIN_FILENO)
+		close(fd);
+
+	/*
+	 * With -Wstop and warnings or errors of at least the requested
+	 * level, do not accept the parsed document for later output.
+	 */
+
+	if (p->outst->wstop && mandoc_msg_getrc() != MANDOCLEVEL_OK)
+		return;
+
+	p->resmetas[i] = mparse_result_detach(p->mp);
+
+	/*
+	 * Include the manpath to be displayed only if it's passed in
+	 * and enabled in our configuration.
+	 */
+
+	if (p->res[i].ipath < p->conf->manpath.sz &&
+	    p->conf->output.manpath)
+		p->resmetas[i]->manpath =
+		    p->conf->manpath.paths[p->res[i].ipath];
+
+	/* Check links. */
+
+	if (mandoc_msg_getmin() < MANDOCERR_STYLE)
+		check_xr(p->conf, &p->conf->basepath, p->startdir);
+	else if (mandoc_msg_getmin() < MANDOCERR_WARNING)
+		check_xr(p->conf, &p->conf->manpath, p->startdir);
+
+	mandoc_msg_setinfilename(NULL);
+}
+
+/*
+ * Parse all files in in "p".  If at any point errors occur during
+ * parsing, and the user has requested that errors should exit the
+ * system, the function will simply stop processing and stash the error
+ * in the global return code.
+ *
+ * At the end, all "p->resmetas" will be failed in, except for those
+ * where parsing failed (and we continued), and the number of parsed
+ * files returned.
+ */
+static size_t
+parse(struct process *p)
+{
+	size_t		 i, ipath, parsed;
+
+	p->outst->had_output = 0;
+
+	for (parsed = i = 0; i < p->ressz; i++) {
+		/*
+		 * Outside ARG_FILE mode (and only if parsing), change
+		 * to the manpath such that roff(7) .so requests work.
+		 * In ARG_FILE mode, command line arguments may be
+		 * relative file names, so return to the initial working
+		 * directory if check_xr() is in use.  Do this on a
+		 * best-effort basis.  Even in case of failure, some
+		 * functionality may still work.
+		 */
+
+		if ((ipath = p->res[i].ipath) != SIZE_MAX)
+			(void)chdir(p->conf->manpath.paths[ipath]);
+		else if (p->startdir != -1)
+			(void)fchdir(p->startdir);
+
+		parse_single(p, i);
+
+		/* Stop if not ignoring errors. */
+
+		if (p->outst->wstop &&
+		    mandoc_msg_getrc() != MANDOCLEVEL_OK)
+			break;
+
+		parsed += p->resmetas[i] != NULL;
+	}
+
+	return parsed;
+}
+
+/*
  * Output a single manpage.  Allocates the output if not already
  * allocated.
  */
@@ -1201,6 +1326,19 @@ output_single_source(struct process *p, const struct roff_meta *meta)
 	/* Actually output, switching on mdoc/man input. */
 
 	p->outst->had_output = 1;
+
+	if (meta->macroset == MACROSET_CAT) {
+		switch (p->outst->outtype) {
+		case OUTT_ASCII:
+		case OUTT_UTF8:
+		case OUTT_LOCALE:
+			terminal_cat(p->outst->outdata, meta);
+			break;
+		default:
+			break;
+		}
+	}
+
 	if (meta->macroset == MACROSET_MDOC) {
 		switch (p->outst->outtype) {
 		case OUTT_HTML:
@@ -1226,6 +1364,7 @@ output_single_source(struct process *p, const struct roff_meta *meta)
 			break;
 		}
 	}
+
 	if (meta->macroset == MACROSET_MAN) {
 		switch (p->outst->outtype) {
 		case OUTT_HTML:
@@ -1254,228 +1393,14 @@ output_single_source(struct process *p, const struct roff_meta *meta)
 }
 
 /*
- * Parse and output a single manpage.  This is a load-bearing part of
- * the entire man(1) tool!  Access result "i" in "p", opened as "fd",
- * and then parse the contents and print them to whatever output stream
- * is currently in use.
+ * Output all parsed documents.  When using the external pager ("req" is
+ * NULL), this is still writing to external files; when using the
+ * internal pager ("req" is not NULL), this is purely in-memory.
  */
 static void
-parse_and_output_single_source(struct process *p, int fd, size_t i)
+output(struct process *p, struct libpager_update *req)
 {
-	struct roff_meta *meta;
-	const char	 *file = p->res[i].file;
-
-	assert(fd >= 0);
-	if (file == NULL)
-		file = "<stdin>";
-
-	mparse_readfd(p->mp, fd, file);
-	if (fd != STDIN_FILENO)
-		close(fd);
-
-	/*
-	 * With -Wstop and warnings or errors of at least the requested
-	 * level, do not produce output.
-	 */
-
-	if (p->outst->wstop && mandoc_msg_getrc() != MANDOCLEVEL_OK)
-		return;
-
-	mandoc_xr_reset();
-	meta = p->resmetas[i] = mparse_result_detach(p->mp);
-
-	/*
-	 * Include the manpath to be displayed only if it's passed in
-	 * and enabled in our configuration.
-	 */
-
-	if (p->res[i].ipath < p->conf->manpath.sz &&
-	    p->conf->output.manpath)
-		meta->manpath = p->conf->manpath.paths[p->res[i].ipath];
-
-	/* Execute the out device, if it exists. */
-
-	output_single_source(p, meta);
-
-	if (p->conf->output.tag != NULL &&
-	    p->conf->output.tag_found == 0 &&
-	    tag_exists(p->conf->output.tag))
-		p->conf->output.tag_found = 1;
-
-	if (mandoc_msg_getmin() < MANDOCERR_STYLE)
-		check_xr(p->conf, &p->conf->basepath, p->startdir);
-	else if (mandoc_msg_getmin() < MANDOCERR_WARNING)
-		check_xr(p->conf, &p->conf->manpath, p->startdir);
-}
-
-/*
- * Like parse_and_output_single_source, but for raw "catman" pages.  It
- * just opens the file and echoes its contents to the output terminal
- * stream (p->outst->out).
- */
-static void
-parse_and_output_single_raw(struct process *p, int fd, int synopsis_only)
-{
-	const char	 synb[] = "S\bSY\bYN\bNO\bOP\bPS\bSI\bIS\bS";
-	const char	 synr[] = "SYNOPSIS"; /* SYNOPSIS patterns */
-	FILE		*stream = NULL; /* input stream */
-	char		*line = NULL, /* line being read */
-			*cp;
-	size_t		 linesz = 0; /* allocated space of line */
-	ssize_t		 len, /* number of chars read into line */
-			 written; /* number of chars writ from line */
-	int		 lno = 0, /* line number */
-			 print = 0; /* whether to print line */
-
-	/* XXX: is this necessary? */
-
-	if (fflush(p->outst->out) == EOF) {
-		mandoc_msg(MANDOCERR_FFLUSH, 0, 0, "%s", strerror(errno));
-		goto done;
-	}
-	if ((stream = fdopen(fd, "r")) == NULL) {
-		close(fd);
-		mandoc_msg(MANDOCERR_FDOPEN, 0, 0, "%s", strerror(errno));
-		goto done;
-	}
-
-	p->outst->had_output = 1;
-
-	while ((len = getline(&line, &linesz, stream)) != -1) {
-		lno++;
-		cp = line;
-		if (synopsis_only) {
-			if (print) {
-				if (!isspace((unsigned char)*cp))
-					goto done;
-				while (isspace((unsigned char)*cp)) {
-					cp++;
-					len--;
-				}
-			} else {
-				if (strcmp(cp, synb) == 0 ||
-				    strcmp(cp, synr) == 0)
-					print = 1;
-				continue;
-			}
-		}
-		for (; len > 0; len -= written) {
-			written = fwrite(cp, 1, len, p->outst->out);
-			if (written == -1) {
-				mandoc_msg(MANDOCERR_WRITE, 0, 0,
-				    "%s", strerror(errno));
-				goto done;
-			}
-		}
-	}
-
-	if (ferror(stream))
-		mandoc_msg(MANDOCERR_GETLINE, lno, 0, "%s",
-		    strerror(errno));
-
-done:
-	free(line);
-	if (stream != NULL)
-		fclose(stream);
-}
-
-/*
- * Parse (optionally) and output the single manpage at index "i" (so
- * p->res[i]).  This handles pre-parsed documents, source documents
- * (which must be parsed), and pre-formatted raw documents.
- */
-static void
-parse_and_output_single(struct process *p, size_t i)
-{
-	int	 fd = -1; /* document source (stdin or opened) */
-
-	/* Open the document, or open the raw unformatted. */
-
-	if (p->resmetas[i] == NULL) {
-		mandoc_msg_setinfilename(p->res[i].file);
-		if (p->res[i].file != NULL) {
-			fd = mparse_open(p->mp, p->res[i].file);
-			if (fd == -1) {
-				mandoc_msg(p->res[i].ipath == SIZE_MAX ?
-				    MANDOCERR_BADARG_BAD :
-				    MANDOCERR_OPEN,
-				    0, 0, "%s", strerror(errno));
-				mandoc_msg_setinfilename(NULL);
-				return;
-			}
-		} else
-			fd = STDIN_FILENO;
-	}
-
-	/*
-	 * Conditionally open our output so that we can write a
-	 * separator between terminal-based manpages.  FIXME: if we're
-	 * writing multiple manpages into, say, HTML, we shouldn't be
-	 * closing out the document between them.  It should all come
-	 * out as one document.
-	 */
-
-	if (p->outst->had_output && p->outst->outtype <= OUTT_UTF8) {
-		if (p->outst->outdata == NULL)
-			outdata_alloc(p->outst, &p->conf->output);
-		terminal_sepline(p->outst->outdata);
-	}
-
-	/* Either route to parse/outputting the source, or the raw. */
-
-	/*
-	 * FIXME: catman pages should have a roff_meta to pass to
-	 * libpager for formatting AND to update p->outst->outdata with
-	 * the current output line number.  However, in this design,
-	 * that will also mean that they need a parse buffer for quick
-	 * outputting.  This makes sense: we'll want eventually to cache
-	 * the output because of the ANSI/BS-encoding conversion.
-	 */
-
-	if (p->resmetas[i] != NULL) {
-		assert(fd == -1);
-		output_single_source(p, p->resmetas[i]);
-	} else if (p->res[i].form == FORM_SRC) {
-		assert(fd != -1);
-		parse_and_output_single_source(p, fd, i);
-	} else {
-		assert(fd != -1);
-		parse_and_output_single_raw(p, fd,
-		    p->conf->output.synopsisonly);
-	}
-
-	/* Clean up. */
-
-	if (ferror(p->outst->out)) {
-		/*
-		 * If we have errors, the caller will (conditionally)
-		 * catch the error state and discontinue further
-		 * processing.
-		 */
-		if (p->outst->tag_files != NULL) {
-			mandoc_msg(MANDOCERR_WRITE, 0, 0, "%s: %s",
-			    p->outst->tag_files->ofn, strerror(errno));
-			term_tag_unlink();
-			p->outst->tag_files = NULL;
-		} else
-			mandoc_msg(MANDOCERR_WRITE, 0, 0, "%s",
-			    strerror(errno));
-	}
-
-	mandoc_msg_setinfilename(NULL);
-}
-
-/*
- * Parse and output all results in "p", optionally with constraints
- * given in "req" from libpager.  This function can be called any number
- * of times to refresh output.  If at any point errors occur during
- * parsing, the function will simply stop processing and stash the error
- * in the global return code. 
- */
-static void
-parse_and_output(struct process *p, struct libpager_update *req)
-{
-	size_t		 i, ipath;
+	size_t		 i;
 
 	/* Request comes with a new visible width. */
 
@@ -1487,48 +1412,64 @@ parse_and_output(struct process *p, struct libpager_update *req)
 	p->outst->had_output = 0;
 
 	for (i = 0; i < p->ressz; i++) {
+		if (p->resmetas[i] == NULL)
+			continue;
+
 		/*
-		 * Outside ARG_FILE mode (and only if parsing), change
-		 * to the manpath such that roff(7) .so requests work.
-		 * In ARG_FILE mode, command line arguments may be
-		 * relative file names, so return to the initial working
-		 * directory if check_xr() is in use.  Do this on a
-		 * best-effort basis.  Even in case of failure, some
-		 * functionality may still work.
+		 * Conditionally open our output so that we can write a
+		 * separator between terminal-based manpages.  FIXME: if
+		 * we're writing multiple manpages into, say, HTML, we
+		 * shouldn't be closing out the document between them.
+		 * It should all come out as one document.
 		 */
 
-		if (p->resmetas[i] == NULL) {
-			mparse_reset(p->mp);
-			if ((ipath = p->res[i].ipath) != SIZE_MAX)
-				(void)chdir(p->conf->manpath.paths[ipath]);
-			else if (p->startdir != -1)
-				(void)fchdir(p->startdir);
+		if (p->outst->had_output &&
+		    p->outst->outtype <= OUTT_UTF8) {
+			if (p->outst->outdata == NULL)
+				outdata_alloc(p->outst,
+				    &p->conf->output);
+			terminal_sepline(p->outst->outdata);
 		}
 
-		parse_and_output_single(p, i);
-		if (p->outst->wstop &&
-		    mandoc_msg_getrc() != MANDOCLEVEL_OK)
+		output_single_source(p, p->resmetas[i]);
+
+		/* Set if the tag was found in the parse sequence. */
+
+		if (p->conf->output.tag != NULL &&
+		    p->conf->output.tag_found == 0 &&
+		    tag_exists(p->conf->output.tag))
+			p->conf->output.tag_found = 1;
+
+		if (ferror(p->outst->out)) {
+			mandoc_msg(MANDOCERR_WRITE, 0, 0, "%s",
+			    strerror(errno));
 			break;
+		}
 	}
 
 	/*
 	 * Is there a request for data coming from libpager?  If so,
-	 * satisfy it now before freeing the output data.  In case this
-	 * was only called (only) with a catman, outdata will be NULL.
+	 * satisfy it now before freeing the output data.
 	 */
 
 	if (req != NULL) {
 		assert(p->outst->outtype <= OUTT_UTF8);
-		if (p->outst->outdata != NULL)
-			terminal_detach_pages(p->outst->outdata,
-			    &req->pages, &req->pagesz);
+		terminal_detach_pages(p->outst->outdata, &req->pages,
+		    &req->pagesz);
 	}
 
 	outdata_free(p->outst);
 }
 
+/*
+ * This is a single output sequence of all our manpages, so start by
+ * overwriting our memory buffer with rewind.  Then output the
+ * pre-parsed content.  If errors occur (they shouldn't, but I guess it
+ * can happen?) bail out.  Otherwise, newline-terminate the buffer and
+ * pass it back to libpager.
+ */
 static int
-parse_and_output_libpager(void *arg, struct libpager_update *req)
+output_libpager(void *arg, struct libpager_update *req)
 {
 	struct process	*p = arg;
 
@@ -1540,7 +1481,7 @@ parse_and_output_libpager(void *arg, struct libpager_update *req)
 
 	/* Parse into the buffer, then flush. */
 
-	parse_and_output(p, req);
+	output(p, req);
 
 	if (p->outst->wstop && mandoc_msg_getrc() != MANDOCLEVEL_OK)
 		return -1;
