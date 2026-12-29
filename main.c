@@ -148,7 +148,6 @@ int
 main(int argc, char *argv[])
 {
 	struct process	 process;	/* terminal output */
-	struct libpager	 pager;		/* internal pager */
 	struct winsize	 ws;		/* result of ioctl(TIOCGWINSZ) */
 	struct manconf	 conf;		/* Manpaths and output options. */
 	struct outstate	 outst;		/* Output state. */
@@ -389,6 +388,21 @@ main(int argc, char *argv[])
 		abort();
 	}
 
+	/*
+	 * If this is -Tlocale, -Tutf8, or -Tmarkdown, try for locale
+	 * support before pledging.
+	 * Do not change any of this to LC_ALL.  It might break the
+	 * formatting by subtly changing the behaviour of various
+	 * functions, for example strftime(3).  As a worst case, it
+	 * might even cause buffer overflows.
+	 */
+
+	if (outst.outtype == OUTT_LOCALE)
+		setlocale(LC_CTYPE, "");
+	if (outst.outtype == OUTT_UTF8 ||
+	    outst.outtype == OUTT_MARKDOWN)
+		setlocale(LC_CTYPE, UTF8_LOCALE);
+
 	if (oarg != NULL) {
 		if (outmode == OUTMODE_LST)
 			search.outkey = oarg;
@@ -493,20 +507,6 @@ main(int argc, char *argv[])
 		if (unveil("/", "r") == -1) {
 			mandoc_msg(MANDOCERR_UNVEIL, 0, 0, "/: %s",
 			    strerror(errno));
-			return mandoc_msg_getrc();
-		}
-	}
-
-	/*
-	 * For the -T locale, utf8, and markdown output formats,
-	 * setlocale(3) needs to read locale configuration files.
-	 */
-
-	if (outst.outtype == OUTT_LOCALE || outst.outtype == OUTT_UTF8 ||
-	    outst.outtype == OUTT_MARKDOWN) {
-		if (unveil(_PATH_LOCALE, "r") == -1) {
-			mandoc_msg(MANDOCERR_UNVEIL, 0, 0, "%s: %s",
-			    _PATH_LOCALE, strerror(errno));
 			return mandoc_msg_getrc();
 		}
 	}
@@ -760,15 +760,10 @@ main(int argc, char *argv[])
 			/* Force using ANSI encoding. */
 			free(conf.output.encoding);
 			conf.output.encoding = mandoc_strdup("ansi");
-			pager.arg = &process;
-			pager.width_fixed = conf.output.width_fixed;
-			pager.width_percent = conf.output.width_percent;
-			pager.width_max = conf.output.width_max;
-			pager.width_min = conf.output.width_min;
-			pager.process = output_libpager;
-			libpager_run(&pager,
-			    conf.output.pagerhead,
-			    conf.output.pagerfoot);
+			if (!libpager_run(&process, output_libpager,
+			    &conf.output))
+				mandoc_msg(MANDOCERR_PAGER, 0, 0, "%s",
+				    strerror(errno));
 		} else if (nressz > 0)
 			output(&process, NULL);
 
@@ -1449,7 +1444,9 @@ output(struct process *p, struct libpager_update *req)
 
 	/*
 	 * Is there a request for data coming from libpager?  If so,
-	 * satisfy it now before freeing the output data.
+	 * satisfy it now before freeing the output data.  After this,
+	 * the pages/sections are owned by the pager and their memory
+	 * must be freed with terminal_detach_pages.
 	 */
 
 	if (req != NULL) {
@@ -1483,10 +1480,13 @@ output_libpager(void *arg, struct libpager_update *req)
 
 	output(p, req);
 
-	if (p->outst->wstop && mandoc_msg_getrc() != MANDOCLEVEL_OK)
-		return -1;
+	/*
+	 * If we're instructed to exit or fail to append a last line
+	 * terminator, return now.
+	 */
 
-	if (fputc('\n', p->outst->out) == EOF ||
+	if ((p->outst->wstop && mandoc_msg_getrc() != MANDOCLEVEL_OK) ||
+	    fputc('\n', p->outst->out) == EOF ||
 	    fflush(p->outst->out) == EOF)
 		return -1;
 

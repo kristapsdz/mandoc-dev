@@ -741,7 +741,9 @@ term_fontpop(struct termp *p)
 }
 
 /*
- * Get the current pages parsed into the output.
+ * Transfer ownership of the terminal output's page and section records
+ * to the pointer in "pages".  After this, the caller must manage the
+ * memory with terminal_free_pages().
  */
 void
 terminal_detach_pages(void *arg, struct terminal_page **pages,

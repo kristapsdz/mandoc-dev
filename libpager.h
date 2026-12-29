@@ -32,13 +32,4 @@ struct libpager_update {
  */
 typedef int (*libpager_process)(void *ptr, struct libpager_update *);
 
-struct libpager {
-	void			*arg;
-	size_t			 width_fixed; /* fixed width request (colunms) */
-	double			 width_percent; /* percent width request */
-	size_t			 width_min; /* if percent width, min (columns >0) */
-	size_t			 width_max; /* if percent width, max (columns >0) */
-	libpager_process	 process;
-};
-
-int libpager_run(const struct libpager *pager, const char *, const char *);
+int libpager_run(void *, libpager_process, const struct manoutput *);

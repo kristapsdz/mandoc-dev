@@ -21,16 +21,24 @@ struct	manoutput;
 struct	manpage;
 struct	manpaths;
 
+/*
+ * Like terminal_page, but for specific sections.
+ */
 struct	terminal_section {
-	char			*name;
-	size_t			 line;
+	char			*name; /* name of section */
+	size_t			 line; /* line of section start */
 };
 
+/*
+ * While parsing terminal output, keep track of pages (output may
+ * consist of multiple manpages) and sections by their output line.
+ * This is passed to the internal pager for tracking position.
+ */
 struct	terminal_page {
-	const struct roff_meta	*meta;
-	size_t			 line;
-	struct terminal_section	*sections;
-	size_t			 sectionsz;
+	const struct roff_meta	*meta; /* non-NULL metadata */
+	size_t			 line; /* line of page start */
+	struct terminal_section	*sections; /* sections or NULL */
+	size_t			 sectionsz; /* number of sections */
 };
 
 /*

@@ -244,6 +244,8 @@ enum	mandocerr {
 	MANDOCERR_ESC_UNKCHAR, /* unknown special character: esc */
 	MANDOCERR_ESC_DELIM, /* invalid escape argument delimiter: esc */
 
+	MANDOCERR_PAGER, /* internal pager failure */
+
 	MANDOCERR_UNSUPP, /* ===== start of unsupported features ===== */
 
 	MANDOCERR_TOOLARGE, /* input too large */

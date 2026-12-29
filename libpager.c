@@ -34,12 +34,16 @@
 
 #include "main.h"
 #include "roff.h"
+#include "manconf.h"
 #include "libpager.h"
 
 static volatile sig_atomic_t sigwinch;
 static volatile sig_atomic_t sigstop;
 static volatile sig_atomic_t sigterm;
 
+/*
+ * State code returned by input processor.
+ */
 enum pstate_res {
 	PSTATE_ERROR, /* halt: an error happened */
 	PSTATE_SUSPEND, /* suspend process (control-Y) */
@@ -52,10 +56,43 @@ enum pstate_res {
 };
 
 /*
+ * A single section within a libpager_page.
+ */
+struct libpager_section {
+	wchar_t			*name;
+	size_t			 line;
+};
+
+/*
+ * A single page without a set of pages passed out of the content
+ * producer. 
+ */
+struct libpager_page {
+	wchar_t			*msec;
+	wchar_t			*title;
+	wchar_t			*vol;
+	size_t			 line;
+	struct libpager_section	*sections;
+	size_t			 sectionsz;
+};
+
+struct libpager {
+	void			*arg;
+	size_t			 width_fixed; /* fixed width request (colunms) */
+	double			 width_percent; /* percent width request */
+	size_t			 width_min; /* if percent width, min (columns >0) */
+	size_t			 width_max; /* if percent width, max (columns >0) */
+	wchar_t			*header; /* header (or NULL) */
+	wchar_t			*footer; /* footer (never NULL) */
+	int			 nomarginalia; /* strip first and last lines */
+	libpager_process	 process;
+};
+
+/*
  * Data passed out of the underlying manpage.
  */
 struct pstate_dat {
-	struct terminal_page 	*pages;
+	struct libpager_page 	*pages;
 	size_t			 pagesz;
 };
 
@@ -88,6 +125,30 @@ struct pstate {
 	int		  search_rev; /* search is reverse */
 	char		 *usermessage; /* ephemeral message for user */
 };
+
+/*
+ * Convenience function to allocate and copy from multibyte to wide
+ * character.  Returns zero on failure, non-zero on success.
+ */
+static int
+mbs2wcs(wchar_t **dst, const char *src)
+{
+	size_t	 sz;
+
+	if (src == NULL) {
+		*dst = NULL;
+		return 1;
+	}
+
+	if ((sz = mbstowcs(NULL, src, 0)) == (size_t)-1)
+		return 0;
+	if ((*dst = calloc(sz + 1, sizeof(wchar_t))) == NULL)
+		return 0;
+	if (mbstowcs(*dst, src, sz + 1) == sz)
+		return 1;
+	free(*dst);
+	return 0;
+}
 
 /*
  * The input buffer can contain several commands bunched into itself, so
@@ -915,9 +976,10 @@ handle_signal(int sig)
  * string" dance.  Return zero on no-match, non-zero on match.
  */
 static int
-format_eq(const char **cp, size_t *sz, const char *match, size_t msz)
+format_eq(const wchar_t **cp, size_t *sz, const wchar_t *match,
+    size_t msz)
 {
-	if (*sz < msz || strncmp(*cp, match, msz) != 0)
+	if (*sz < msz || wcsncmp(*cp, match, msz) != 0)
 		return 0;
 	*cp += msz;
 	*sz -= msz;
@@ -941,6 +1003,54 @@ format_grow(char **status, size_t statuspos, size_t grow,
 		*status = p;
 	}
 	return 1;
+}
+
+/*
+ * Like format_putchar, but for wide characters.
+ */
+static void
+format_putwchar(struct pstate *st, char **status, size_t *statussz,
+    size_t *statuspos, size_t *visible, wchar_t c)
+{
+	char	 nbuf[MB_CUR_MAX];
+	size_t	 nwidth;
+	int	 sz;
+
+	if ((nwidth = wcwidth(c)) == (size_t)-1)
+		return;
+	if ((sz = wctomb(nbuf, c)) <= 0)
+		return;
+	if (*visible + nwidth >= st->wwidth)
+		return;
+	if (!format_grow(status, *statuspos, sz + 1, statussz))
+		return;
+	memcpy(&(*status)[*statuspos], nbuf, sz);
+	*statuspos += sz;
+	(*status)[*statuspos] = '\0';
+	(*visible) += nwidth;
+}
+
+/*
+ * Like format_puts, but for wide characters.
+ */
+static void
+format_putws(struct pstate *st, char **status, size_t *statussz,
+    size_t *statuspos, size_t *visible, const wchar_t *cp)
+{
+	size_t	 sz, width;
+
+	sz = wcslen(cp);
+	width = wcswidth(cp, sz);
+
+	if (*visible + width >= st->wwidth)
+		return;
+	if (!format_grow(status, *statuspos, sz + 1, statussz))
+		return;
+
+	wcstombs(&(*status)[*statuspos], cp, sz);
+	(*status)[*statuspos + sz] = '\0';
+	(*statuspos) += sz;
+	(*visible) += sz;
 }
 
 /*
@@ -968,33 +1078,6 @@ format_puts(struct pstate *st, char **status, size_t *statussz,
  * on failure.
  */
 static void
-format_putwchar(struct pstate *st, char **status, size_t *statussz,
-    size_t *statuspos, size_t *visible, wchar_t c)
-{
-	char	 nbuf[MB_CUR_MAX];
-	size_t	 nwidth;
-	int	 sz;
-
-	if ((nwidth = wcwidth(c)) == (size_t)-1)
-		return;
-	if ((sz = wctomb(nbuf, c)) <= 0)
-		return;
-
-	if (*visible + nwidth >= st->wwidth)
-		return;
-	if (!format_grow(status, *statuspos, sz + 1, statussz))
-		return;
-	memcpy(&(*status)[*statuspos], nbuf, sz);
-	*statuspos += sz;
-	(*status)[*statuspos] = '\0';
-	(*visible) += nwidth;
-}
-
-/*
- * Put a single character into the format string buffer.  Does nothing
- * on failure.
- */
-static void
 format_putchar(struct pstate *st, char **status, size_t *statussz,
     size_t *statuspos, size_t *visible, char c)
 {
@@ -1012,16 +1095,15 @@ format_putchar(struct pstate *st, char **status, size_t *statussz,
 /*
  * Format a line using built-in formatters and place it into the
  * unterminated "status" buffer. Return the number of bytes in the
- * status string.  TODO: "fmt" should be wchar_t, else having UTF-8 or
- * whatever bytes in it will mess us up.
+ * status string.
  */
 static size_t
-format_line(struct pstate *st, const char *fmt, char **status,
+format_line(struct pstate *st, const wchar_t *fmt, char **status,
     size_t *statussz)
 {
 	char		 nbuf[32]; /* buffer for number formatting */
 	char		*input = NULL; /* buffer for user input */
-	const char	*cp; /* position in "fmt" */
+	const wchar_t	*cp; /* position in "fmt" */
 	size_t		 pos = 0, /* position in "status" */
 			 vis = 0, /* visible chars in "status" */
 			 inputsz = 0, /* size of "input" */
@@ -1033,12 +1115,12 @@ format_line(struct pstate *st, const char *fmt, char **status,
 			 sz, /* bytes remaining in "cp" */
 			 inputs = 0, /* number of $input */
 			 spans = 0; /* number of $span */
-	const struct terminal_page *page = NULL; /* current page */
-	const struct terminal_section *section = NULL; /* current section */
+	const struct libpager_page *page = NULL; /* current page */
+	const struct libpager_section *section = NULL; /* current section */
 
 	assert(fmt != NULL);
 	cp = fmt;
-	sz = strlen(fmt);
+	sz = wcslen(fmt);
 
 	/*
 	 * Find out what page and section we're in.  TODO: this could be
@@ -1052,81 +1134,87 @@ format_line(struct pstate *st, const char *fmt, char **status,
 		page = &st->dat.pages[i];
 		assert(page != NULL);
 		if (page->sectionsz > 0) {
-			for (i = 0; i < page->sectionsz - 1; i++)
-				if (st->linepos < page->sections[i + 1].line)
+			for (i = 0; i < page->sectionsz - 1; i++) {
+				if (st->linepos <
+				    page->sections[i].line)
 					break;
-			section = &page->sections[i];
+				if (st->linepos <
+				    page->sections[i + 1].line) {
+					section = &page->sections[i];
+					break;
+				}
+			}
 		}
 	}
 	
 	/* Start with replacing fields with inflexible content. */
 
-	while (*cp != '\0') {
+	while (*cp != L'\0') {
 		assert(sz > 0);
-		if (*cp != '$') {
+		if (*cp != L'$') {
 			/* TODO: ANSI escape. */
-			format_putchar(st, status, statussz, &pos,
+			format_putwchar(st, status, statussz, &pos,
 			    &vis, *cp++);
 			sz--;
 			continue;
 		}
-		if (format_eq(&cp, &sz, "$input", 6)) {
+		if (format_eq(&cp, &sz, L"$input", 6)) {
 			inputs++;
 			format_putchar(st, status, statussz, &pos,
 			    NULL, 3);
 			continue;
-		} else if (format_eq(&cp, &sz, "$usermessage", 12)) {
+		} else if (format_eq(&cp, &sz, L"$usermessage", 12)) {
 			if (st->usermessage == NULL)
 				continue;
 			format_puts(st, status, statussz, &pos,
 			    &vis, st->usermessage);
 			continue;
-		} else if (format_eq(&cp, &sz, "$current", 8)) {
+		} else if (format_eq(&cp, &sz, L"$current", 8)) {
 			snprintf(nbuf, sizeof(nbuf), "%zu",
 			    st->linepos + 1);
 			format_puts(st, status, statussz, &pos,
 			    &vis, nbuf);
 			continue;
-		} else if (format_eq(&cp, &sz, "$total", 6)) {
+		} else if (format_eq(&cp, &sz, L"$total", 6)) {
 			snprintf(nbuf, sizeof(nbuf), "%zu",
 			    st->linesz);
 			format_puts(st, status, statussz, &pos,
 			    &vis, nbuf);
 			continue;
-		} else if (format_eq(&cp, &sz, "$percent", 8)) {
+		} else if (format_eq(&cp, &sz, L"$percent", 8)) {
 			snprintf(nbuf, sizeof(nbuf), "%zu%%",
 			    (size_t)((st->linepos + st->wheight) /
 				    (double)st->linesz * 100.0));
 			format_puts(st, status, statussz, &pos,
 			    &vis, nbuf);
 			continue;
-		} else if (format_eq(&cp, &sz, "$manpage-msec", 13)) {
+		} else if (format_eq(&cp, &sz, L"$manpage-msec", 13)) {
 			if (page != NULL)
-				format_puts(st, status, statussz, &pos,
-				    &vis, page->meta->msec);
+				format_putws(st, status, statussz, &pos,
+				    &vis, page->msec);
 			continue;
-		} else if (format_eq(&cp, &sz, "$manpage-title", 14)) {
+		} else if (format_eq(&cp, &sz, L"$manpage-title", 14)) {
 			if (page != NULL)
-				format_puts(st, status, statussz, &pos,
-				    &vis, page->meta->title);
+				format_putws(st, status, statussz, &pos,
+				    &vis, page->title);
 			continue;
-		} else if (format_eq(&cp, &sz, "$manpage-volume", 15)) {
+		} else if (format_eq(&cp, &sz, L"$manpage-volume", 15)) {
 			if (page != NULL)
-				format_puts(st, status, statussz, &pos,
-				    &vis, page->meta->vol);
+				format_putws(st, status, statussz, &pos,
+				    &vis, page->vol);
 			continue;
-		} else if (format_eq(&cp, &sz, "$manpage-sec", 12)) {
+		} else if (format_eq(&cp, &sz, L"$manpage-sec", 12)) {
 			if (section != NULL)
-				format_puts(st, status, statussz, &pos,
+				format_putws(st, status, statussz, &pos,
 				    &vis, section->name);
 			continue;
-		} else if (format_eq(&cp, &sz, "$span", 5)) {
+		} else if (format_eq(&cp, &sz, L"$span", 5)) {
 			spans++;
 			format_putchar(st, status, statussz, &pos,
 			    NULL, 4);
 			continue;
 		}
-		format_putchar(st, status, statussz, &pos, &vis, *cp++);
+		format_putwchar(st, status, statussz, &pos, &vis, *cp++);
 	}
 
 	/* Inputs are variable-length. */
@@ -1274,12 +1362,77 @@ window_resize(char **window, size_t *windowsz, size_t nsz)
 	return 1;
 }
 
+/*
+ * Free and clear private data.
+ */
 static void
-free_dat(struct pstate *ps)
+dat_free(struct pstate_dat *dat)
 {
-	terminal_free_pages(ps->dat.pages, ps->dat.pagesz);
-	ps->dat.pages = NULL;
-	ps->dat.pagesz = 0;
+	size_t	 i, j;
+
+	for (i = 0; i < dat->pagesz; i++) {
+		for (j = 0; j < dat->pages[i].sectionsz; j++)
+			free(dat->pages[i].sections[j].name);
+		free(dat->pages[i].title);
+		free(dat->pages[i].msec);
+		free(dat->pages[i].vol);
+		free(dat->pages[i].sections);
+	}
+	free(dat->pages);
+	dat->pages = NULL;
+	dat->pagesz = 0;
+}
+
+/*
+ * Copy data from the libpager_update into the pstate_dat structure.
+ * Returns zero on failure, non-zero on success.
+ */
+static int
+dat_copy(struct pstate_dat *dat, const struct libpager_update *req,
+    size_t offs)
+{
+	size_t	 i, j;
+
+	dat_free(dat);
+
+	if (req->pagesz == 0)
+		return 1;
+	dat->pages = calloc(req->pagesz, sizeof(struct libpager_page));
+	if (dat->pages == NULL)
+		return 0;
+	dat->pagesz = req->pagesz;
+	for (i = 0; i < req->pagesz; i++) {
+		if (req->pages[i].meta != NULL) {
+			if (!mbs2wcs(&dat->pages[i].msec,
+			    req->pages[i].meta->msec))
+				return 0;
+			if (!mbs2wcs(&dat->pages[i].vol,
+			    req->pages[i].meta->vol))
+				return 0;
+			if (!mbs2wcs(&dat->pages[i].title,
+			    req->pages[i].meta->title))
+				return 0;
+		}
+		dat->pages[i].line = req->pages[i].line > offs ?
+		    req->pages[i].line - offs : 0;
+		if (req->pages[i].sectionsz == 0)
+			continue;
+		dat->pages[i].sections = calloc(req->pages[i].sectionsz,
+		    sizeof(struct libpager_section));
+		if (dat->pages[i].sections == NULL)
+			return 0;
+		dat->pages[i].sectionsz = req->pages[i].sectionsz;
+		for (j = 0; j < req->pages[i].sectionsz; j++) {
+			dat->pages[i].sections[j].line =
+			    req->pages[i].sections[j].line > offs ?
+			    req->pages[i].sections[j].line - offs : 0;
+			if (!mbs2wcs(&dat->pages[i].sections[j].name,
+			    req->pages[i].sections[j].name))
+				return 0;
+		}
+	}
+
+	return 1;
 }
 
 /*
@@ -1292,44 +1445,75 @@ free_dat(struct pstate *ps)
 static int
 request_content(const struct libpager *pager, struct pstate *st)
 {
-	void			*p; /* temporary */
-	int			 c; /* return code */
-	size_t			 i, j,
-				 wdatasz; /* st->wdata length */
 	struct libpager_update	 req; /* update request */
+	void			*p;
+	char			*cp;
+	size_t			 i, j,
+				 offs = 0, /* marginalia offset */
+				 wdatasz; /* st->wdata length */
+	int			 rc = 0; /* return code */
 
 	memset(&req, 0, sizeof(struct libpager_update));
 	req.width = st->width;
+	if (pager->process(pager->arg, &req) == -1)
+		goto out;
 
 	/*
-	 * Free local data, update content, then copy-in before checking
-	 * for exit code.  This is because the error might be set
-	 * *after* copying over the data.
-	 */
-
-	free_dat(st);
-	c = pager->process(pager->arg, &req);
-	st->dat.pages = req.pages;
-	st->dat.pagesz = req.pagesz;
-	if (c == -1)
-		return 0;
-
-	/*
-	 * The buffer must be eoln terminated.
+	 * To begin with, the buffer must be eoln terminated.
 	 * Strip the trailing newlines, leaving at least one NUL.
+	 * Then optionally strip the marginalia.
+	 * This must be done BEFORE dat_copy, because we must offset the
+	 * line numbers given by the new line numbers.
 	 */
 
 	if (req.contentsz == 0 ||
 	    req.content[req.contentsz - 1] != '\n')
-		return 0;
+		goto out;
 	while (req.contentsz > 0 &&
 	    req.content[req.contentsz - 1] == '\n')
 		req.content[--req.contentsz] = '\0';
 	if (req.contentsz == 0)
-		return 0;
+		goto out;
+
+	/* Optionally strip out marginalia. */
+
+	if (pager->nomarginalia) {
+		/*
+		 * Top margin and subsequent (blank) newlines.
+		 */
+		cp = memchr(req.content, '\n', req.contentsz);
+		if (cp != NULL) {
+			req.contentsz -= (cp - req.content) + 1;
+			req.content = cp + 1;
+			offs = 1;
+		}
+		while (req.contentsz > 0 && req.content[0] == '\n') {
+			req.content++;
+			req.contentsz--;
+			offs++;
+		}
+		/*
+		 * Bottom margin and previous (blank) newlines.
+		 */
+		cp = memrchr(req.content, '\n', req.contentsz);
+		if (cp != NULL) {
+			req.contentsz = cp - req.content;
+			req.content[req.contentsz] = '\0';
+		}
+		while (req.contentsz > 0 &&
+		    req.content[req.contentsz - 1] == '\n')
+			req.content[--req.contentsz] = '\0';
+		if (req.contentsz == 0)
+			goto out;
+	}
 
 	st->data = req.content;
 	st->enddata = &st->data[req.contentsz];
+
+	/* Copy our private data, offsetting any line numbers. */
+
+	if (!dat_copy(&st->dat, &req, offs))
+		goto out;
 
 	/*
 	 * Convert into char.  The wide-character buffer is guaranteed
@@ -1337,18 +1521,18 @@ request_content(const struct libpager *pager, struct pstate *st)
 	 */
 
 	if ((wdatasz = mbstowcs(NULL, st->data, 0)) == (size_t)-1)
-		return 0;
+		goto out;
 	/* Make room for NUL... */
 	if (wdatasz + 1 > st->wdatamaxsz) {
 		st->wdatamaxsz = wdatasz + 1;
 		p = reallocarray(st->wdata, st->wdatamaxsz,
 		    sizeof(wchar_t));
 		if (p == NULL)
-			return 0;
+			goto out;
 		st->wdata = p;
 	}
 	if (mbstowcs(st->wdata, st->data, wdatasz) == (size_t)-1)
-		return 0;
+		goto out;
 	st->wdata[wdatasz] = L'\0';
 
 	/*
@@ -1361,11 +1545,11 @@ request_content(const struct libpager *pager, struct pstate *st)
 			st->linesz++;
 	p = reallocarray(st->lines, st->linesz, sizeof(char *));
 	if (p == NULL)
-		return 0;
+		goto out;
 	st->lines = p;
 	p = reallocarray(st->wlines, st->linesz, sizeof(wchar_t *));
 	if (p == NULL)
-		return 0;
+		goto out;
 	st->wlines = p;
 	st->lines[0] = st->data;
 	for (i = 0, j = 1; i < req.contentsz; i++) {
@@ -1386,7 +1570,10 @@ request_content(const struct libpager *pager, struct pstate *st)
 		st->wlines[j++] = &st->wdata[i + 1];
 	}
 
-	return 1;
+	rc = 1;
+out:
+	terminal_free_pages(req.pages, req.pagesz);
+	return rc;
 }
 
 /*
@@ -1439,9 +1626,8 @@ libpager_window(const struct libpager *pager, struct pstate *st)
  	}
 }
 
-int
-libpager_run(const struct libpager *pager, const char *header,
-    const char *footer)
+static int
+libpager_run_internal(const struct libpager *pager)
 {
 	char		 *headbuf = NULL, /* header status bar */
 			 *footbuf = NULL; /* footer status bar */
@@ -1466,15 +1652,7 @@ libpager_run(const struct libpager *pager, const char *header,
 			  redraw = 2; /* 0 no, 1 status, 2 full */
 
 	sigwinch = sigterm = sigstop = 0;
-
-	/*
-	 * FIXME: if $input isn't specified, put it at the beginning of
-	 * the format string regardless.
-	 */
-
-	if (footer == NULL)
-		footer = "$input $usermessage";
-
+	
 	memset(&st, 0, sizeof(struct pstate));
 
 	/*
@@ -1501,7 +1679,7 @@ libpager_run(const struct libpager *pager, const char *header,
 	sigaddset(&bmask, SIGTSTP);
 
 	sigprocmask(SIG_BLOCK, &bmask, &mask);
-	st.topmargin = header != NULL;
+	st.topmargin = pager->header != NULL;
 
 	/*
 	 * Prime everything with the window size.
@@ -1590,8 +1768,9 @@ libpager_run(const struct libpager *pager, const char *header,
 
 				/* Write header prompt here. */
 
-				if (header != NULL) {
-					sz = format_line(&st, header,
+				if (pager->header != NULL) {
+					sz = format_line(&st,
+					    pager->header,
 					    &headbuf, &headbufsz);
 					window_resize(&window, &windowsz,
 					    nsz + sz + 1);
@@ -1633,8 +1812,8 @@ libpager_run(const struct libpager *pager, const char *header,
 
 				/* Write prompt. */
 
-				sz = format_line(&st, footer, &footbuf,
-				    &footbufsz);
+				sz = format_line(&st, pager->footer,
+				    &footbuf, &footbufsz);
 				window_resize(&window, &windowsz,
 				    nsz + sz);
 				memcpy(window + nsz, footbuf, sz);
@@ -1654,10 +1833,11 @@ libpager_run(const struct libpager *pager, const char *header,
 				}
 			} else {
 				nsz = 5;
+				/* TODO: header as well */
 				window_resize(&window, &windowsz, nsz);
 				memcpy(window, "\033[2K\r", nsz);
-				sz = format_line(&st, footer, &footbuf,
-				    &footbufsz);
+				sz = format_line(&st, pager->footer,
+				    &footbuf, &footbufsz);
 				memcpy(window + nsz, footbuf, sz);
 				nsz += sz;
 			}
@@ -1758,7 +1938,7 @@ out_init: /* Jump here if the terminal state was not changed. */
 	free(st.wlines);
 	free(st.buf);
 	free(st.rawbuf);
-	free_dat(&st);
+	dat_free(&st.dat);
 	search_free(&st);
 	search_res_free(&st);
 	free(st.usermessage);
@@ -1767,5 +1947,53 @@ out_init: /* Jump here if the terminal state was not changed. */
 	free(footbuf);
 	free(window);
 	sigprocmask(SIG_SETMASK, &mask, NULL);
+	return rc;
+}
+
+/*
+ * This will fully run the pager sequence in a captured terminal
+ * context, doing its best to restore on things like SIGTSTP and so on.
+ * See mandoc-libpager(3) for details.  It will routinely call "process"
+ * with "arg" to update its content with new widths.  Returns non-zero
+ * on success, zero on fatal (system) error.
+ *
+ * NB: this is split
+ * from libpager_run_internal() because I want to re-use the pager for
+ * other systems, and this makes that a little easier.
+ */
+int
+libpager_run(void *arg, libpager_process process,
+    const struct manoutput *conf)
+{
+	struct libpager	 pager;
+	const char	*footer;
+	int		 rc = 0;
+
+	memset(&pager, 0, sizeof(struct libpager));
+
+	pager.arg = arg;
+	pager.width_fixed = conf->width_fixed;
+	pager.width_percent = conf->width_percent;
+	pager.width_max = conf->width_max;
+	pager.width_min = conf->width_min;
+	pager.process = process;
+	pager.nomarginalia = conf->pagernomarginalia;
+
+	/*
+	 * Convert header and footer to wide character.
+	 * Use a default value for the footer, if not given.
+	 */
+
+	if (!mbs2wcs(&pager.header, conf->pagerhead))
+		goto out;
+	if ((footer = conf->pagerfoot) == NULL)
+		footer = "$input $usermessage";
+	if (!mbs2wcs(&pager.footer, footer))
+		goto out;
+
+	rc = libpager_run_internal(&pager);
+out:
+	free(pager.header);
+	free(pager.footer);
 	return rc;
 }

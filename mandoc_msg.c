@@ -243,6 +243,8 @@ static	const char *const type_message[MANDOCERR_MAX] = {
 	"unknown special character",
 	"invalid escape argument delimiter",
 
+	"internal pager failure",
+
 	"unsupported feature",
 	"input too large",
 	"unsupported control character",
