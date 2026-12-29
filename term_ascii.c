@@ -44,17 +44,6 @@
 #include "manconf.h"
 #include "main.h"
 
-/*
- * Encoding for the terminal fonts: ANSI escapes (old school),
- * \b-escapes (oldest school), or none at all.  The last is, as of this
- * writing, only used by -Tmarkdown to internally format tables.
- */
-enum	termesc {
-	TERMESC_NONE,
-	TERMESC_BS,
-	TERMESC_ANSI,
-};
-
 static	struct termp	 *ascii_init(FILE *, enum termenc, const struct manoutput *);
 static	int		  ascii_hspan(const struct termp *,
 				const struct roffsu *);
@@ -88,7 +77,6 @@ static	size_t		  locale_getwidth(const struct termp *, uint32_t, uint32_t);
 struct	termp_ascii {
 	uint32_t	 lcntrl;	/* in-flight control code */
 	uint32_t	 pcntrl;	/* pending control code */
-	enum termesc	 esc;		/* escape modes */
 	char		*url;		/* pending URL */
 	unsigned int	 ansi_opts;
 #define TERMESC_ANSI_COLOUR (1u << 1)	/* if ANSI, allow colour escapes */
@@ -145,7 +133,7 @@ letter_post(struct termp *p, uint32_t arg)
 {
 	assert(!TERMBIT_ACTIVE(arg));
 
-	if (p->ascii->esc != TERMESC_BS ||
+	if (p->esc != TERMESC_BS ||
 	    !(arg == ASCII_HYPH || arg > 127 || isgraph(arg)))
 		return;
 
@@ -171,7 +159,7 @@ control_mode(struct termp *p, uint32_t newc, uint32_t oldc)
 	size_t			 sz, i;
 	const struct termp_clr	*clr;
 
-	if (p->ascii->esc != TERMESC_ANSI)
+	if (p->esc != TERMESC_ANSI)
 		return;
 
 	/*
@@ -332,7 +320,7 @@ letter_pre(struct termp *p, uint32_t arg)
 		p->ascii->pcntrl = 0;
 	}
 
-	if (p->ascii->esc == TERMESC_BS) {
+	if (p->esc == TERMESC_BS) {
 		if (TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_UNDER) ||
 		    TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_BI) ||
 		    TERMBIT_ISSET(p->ascii->lcntrl, TERMBITS_CI) ||
@@ -486,29 +474,29 @@ ascii_init(FILE *out, enum termenc enc, const struct manoutput *outopts)
 	if (outopts->synopsisonly)
 		p->synopsisonly = 1;
 
-	p->ascii->esc = TERMESC_BS;
+	p->esc = TERMESC_BS;
 #if TERMINAL_ANSI
 	if (outopts->encoding != NULL &&
 	    strcasecmp(outopts->encoding, "ansi") == 0)
-		p->ascii->esc = TERMESC_ANSI;
+		p->esc = TERMESC_ANSI;
 #endif
 
 	if (term_ansi_init_colour(p, outopts->colours,
 	    outopts->colourmode)) {
-		p->ascii->esc = TERMESC_ANSI;
+		p->esc = TERMESC_ANSI;
 		p->ascii->ansi_opts |= TERMESC_ANSI_COLOUR;
 	}
 	if (term_ansi_init_osc8(p, outopts->links)) {
-		p->ascii->esc = TERMESC_ANSI;
+		p->esc = TERMESC_ANSI;
 		p->ascii->ansi_opts |= TERMESC_ANSI_OSC8;
 	}
 
 	if (outopts->encoding != NULL &&
 	    strcasecmp(outopts->encoding, "bs") == 0)
-		p->ascii->esc = TERMESC_BS;
+		p->esc = TERMESC_BS;
 	if (outopts->encoding != NULL &&
 	    strcasecmp(outopts->encoding, "none") == 0)
-		p->ascii->esc = TERMESC_NONE;
+		p->esc = TERMESC_NONE;
 
 	assert(p->defindent < UINT16_MAX);
 	assert(p->defrmargin < UINT16_MAX);

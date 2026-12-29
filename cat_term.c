@@ -14,6 +14,9 @@
  * WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
  * ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+ *
+ * Plain text formatter for catpages, used by mandoc(1) for ASCII and
+ * UTF-8.
  */
 #include "config.h"
 
@@ -35,10 +38,139 @@
 #include "main.h"
 
 /*
+ * Output an ANSI escape only if in ANSI escape mode.
+ */
+static void
+terminal_esc(struct termp *p, const char *esc)
+{
+	if (p->esc == TERMESC_ANSI)
+		fputs(esc, p->out);
+}
+
+/*
+ * Output a single line, either ANSI-encoded or with no encoding at all
+ * (backspaces stripped).
+ */
+static void
+terminal_line(struct termp *p, const char *cp, size_t len)
+{
+	size_t	 i;
+	int	 bold = 0,
+		 italic = 0;
+
+	for (i = 0; i < len - 1; i++) {
+		/*
+		 * This means that the catpage is out of state.  Ignore
+		 * it and keep going (although the catpage is bogus).
+		 */
+
+		if ('\b' == cp[i] || '\n' == cp[i])
+			continue;
+
+		/*
+		 * Print a regular character.
+		 * Close out any bold/italic scopes.
+		 * If we're in back-space mode, make sure we'll
+		 * have something to enter when we backspace.
+		 */
+
+		if ('\b' != cp[i + 1]) {
+			if (italic)
+				terminal_esc(p, "\033[23m");
+			if (bold)
+				terminal_esc(p, "\033[22m");
+			italic = bold = 0;
+			fputc(cp[i], p->out);
+			continue;
+		} else if (i + 2 >= len)
+			continue;
+
+		/* Italic mode. */
+
+		if ('_' == cp[i]) {
+			if (bold)
+				terminal_esc(p, "\033[22m");
+			if (!italic)
+				terminal_esc(p, "\033[3m");
+			italic = 1;
+			bold = 0;
+			i += 2;
+			fputc(cp[i], p->out);
+			continue;
+		}
+
+		/*
+		 * Handle funny behaviour troff-isms.
+		 * These grok'd from the original man2html.c.
+		 */
+
+		if (('+' == cp[i] && 'o' == cp[i + 2]) ||
+				('o' == cp[i] && '+' == cp[i + 2]) ||
+				('|' == cp[i] && '=' == cp[i + 2]) ||
+				('=' == cp[i] && '|' == cp[i + 2]) ||
+				('*' == cp[i] && '=' == cp[i + 2]) ||
+				('=' == cp[i] && '*' == cp[i + 2]) ||
+				('*' == cp[i] && '|' == cp[i + 2]) ||
+				('|' == cp[i] && '*' == cp[i + 2]))  {
+			if (italic)
+				terminal_esc(p, "\033[23m");
+			if (bold)
+				terminal_esc(p, "\033[22m");
+			italic = bold = 0;
+			fputc('*', p->out);
+			i += 2;
+			continue;
+		} else if (('|' == cp[i] && '-' == cp[i + 2]) ||
+				('-' == cp[i] && '|' == cp[i + 1]) ||
+				('+' == cp[i] && '-' == cp[i + 1]) ||
+				('-' == cp[i] && '+' == cp[i + 1]) ||
+				('+' == cp[i] && '|' == cp[i + 1]) ||
+				('|' == cp[i] && '+' == cp[i + 1]))  {
+			if (italic)
+				terminal_esc(p, "\033[23m");
+			if (bold)
+				terminal_esc(p, "\033[22m");
+			italic = bold = 0;
+			fputc('+', p->out);
+			i += 2;
+			continue;
+		}
+
+		/* Bold mode. */
+
+		if (italic)
+			terminal_esc(p, "\033[23m");
+		if (!bold)
+			terminal_esc(p, "\033[1m");
+		italic = 0;
+		bold = 1;
+		i += 2;
+		fputc(cp[i], p->out);
+	}
+
+	/*
+	 * Clean up the last character.
+	 * We can get to a newline; don't print that.
+	 */
+
+	if (italic)
+		terminal_esc(p, "\033[23m");
+	if (bold)
+		terminal_esc(p, "\033[22m");
+
+	if (i == len - 1 && cp[i] != '\n')
+		fputc(cp[i], p->out);
+
+	fputc('\n', p->out);
+}
+
+/*
+ * Handler for -Tascii, -Tlocale, and -Tutf8 for a catman document
+ * "parsed" into the "catman" variable.
  * The "arg" must be of type "struct termp *".
  */
 void
-terminal_cat(void *arg, const struct roff_meta *mdoc)
+terminal_cat(void *arg, const struct roff_meta *catman)
 {
 	struct termp	*p = arg;
 	const char	 synb[] = "S\bSY\bYN\bNO\bOP\bPS\bSI\bIS\bS";
@@ -46,23 +178,24 @@ terminal_cat(void *arg, const struct roff_meta *mdoc)
 	FILE		*stream = NULL; /* input stream */
 	char		*line = NULL, /* line being read */
 			*cp;
-	size_t		 linesz = 0; /* allocated space of line */
-	ssize_t		 len, /* number of chars read into line */
-			 written; /* number of chars writ from line */
+	size_t		 linesz = 0, /* allocated space of line */
+			 written;
+	ssize_t		 len; /* number of chars read into line */
 	int		 lno = 0, /* line number */
 			 print = 0; /* whether to print line */
 
-	assert(mdoc->catman != NULL);
+	assert(catman->catman != NULL);
 
-	stream = fmemopen(mdoc->catman, strlen(mdoc->catman), "r");
+	stream = fmemopen(catman->catman, strlen(catman->catman), "r");
 	if (stream == NULL) {
-		mandoc_msg(MANDOCERR_FDOPEN, 0, 0, "%s", strerror(errno));
+		mandoc_msg(MANDOCERR_FDOPEN, 0, 0, "%s",
+		    strerror(errno));
 		goto done;
 	}
 
 	p->pages = mandoc_recallocarray(p->pages, p->pagesz,
 	    p->pagesz + 1, sizeof(struct terminal_page));
-	p->pages[p->pagesz].meta = mdoc;
+	p->pages[p->pagesz].meta = catman;
 	p->pages[p->pagesz++].line = p->line;
 
 	while ((len = getline(&line, &linesz, stream)) != -1) {
@@ -83,14 +216,11 @@ terminal_cat(void *arg, const struct roff_meta *mdoc)
 				continue;
 			}
 		}
-		for (; len > 0; len -= written) {
-			written = fwrite(cp, 1, len, p->out);
-			if (written == -1) {
-				mandoc_msg(MANDOCERR_WRITE, 0, 0,
-				    "%s", strerror(errno));
-				goto done;
-			}
-		}
+		if (p->esc == TERMESC_BS)
+			for ( ; len > 0; len -= written)
+				written = fwrite(cp, 1, len, p->out);
+		else
+			terminal_line(p, cp, len);
 	}
 
 	if (ferror(stream))

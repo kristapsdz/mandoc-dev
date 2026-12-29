@@ -42,6 +42,17 @@ enum	termfont {
 };
 
 /*
+ * Encoding for the terminal fonts: ANSI escapes (old school),
+ * \b-escapes (oldest school), or none at all.  The last is, as of this
+ * writing, only used by -Tmarkdown to internally format tables.
+ */
+enum	termesc {
+	TERMESC_NONE,
+	TERMESC_BS,
+	TERMESC_ANSI,
+};
+
+/*
  * Control bits used for communicating with the terminal drivers.  These
  * refer from the bit position from the high-order bit.
  */
@@ -181,6 +192,7 @@ struct	termp {
 	enum termenc	  enc;		/* Type of encoding. */
 	enum termfont	  fontl;	/* Last font set. */
 	enum termfont	 *fontq;	/* Symmetric fonts. */
+	enum termesc	  esc;		/* escape modes */
 	int		  fontsz;	/* Allocated size of font stack */
 	int		  fonti;	/* Index of font stack. */
 	int		  fontibi;	/* Map font I to BI. */
