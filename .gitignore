@@ -9,6 +9,7 @@ config.log
 config.sed
 demandoc
 man
+man.cgi
 mandoc
 soelim
 *.mandoc_ascii
