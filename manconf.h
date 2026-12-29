@@ -30,32 +30,32 @@ struct	manpaths {
 /* Data from -O options and man.conf(5) output directives. */
 
 struct	manoutput {
-	char	 *includes;
-	char	 *man;
+	char	 *includes; /* header file link base (html) */
+	char	 *man; /* manpage link url (colon-sep) (html) */
 	char	 *outfilename;
-	char	 *paper;
-	char	 *style;
+	char	 *paper; /* paper dimensions (ps/pdf) */
+	char	 *style; /* stylesheet url (html) */
 	char	 *colours; /* semantic colour assignments */
 	char	 *colourmode; /* colour mode (ansi, ansi256, rgb) */
 	char	 *encoding; /* tty escape type (bs, none, ansi) */
 	char	 *tag;
 	char	 *tagfilename;
-	char	 *pagerfoot; /* footer or NULL for default (input) */
-	char	 *pagerhead; /* header or NULL for default (none) */
-	size_t	  indent; /* body text indent (columns) */
-	size_t	  width_visible; /* visible screen space */
-	size_t	  width_fixed; /* fixed width request (colunms) */
-	double	  width_percent; /* percent width request */
-	size_t	  width_min; /* if percent width, min (columns >0) */
-	size_t	  width_max; /* if percent width, max (columns >0) */
-	int	  fragment;
-	int	  manpath; /* show manpath */
-	int	  mdoc;
-	int	  noval;
-	int	  synopsisonly;
-	int	  tag_found;
-	int	  toc;
-	int	  links;
+	char	 *pagerfoot; /* footer or NULL for default (pager) */
+	char	 *pagerhead; /* header or NULL for default (pager) */
+	size_t	  indent; /* body text indent (columns) (term) */
+	size_t	  width_visible; /* visible screen space (term/pager) */
+	size_t	  width_fixed; /* fixed width request (colunms) (term/pager) */
+	double	  width_percent; /* percent width request (term/pager) */
+	size_t	  width_min; /* if percent width, min (columns >0) (term/pager) */
+	size_t	  width_max; /* if percent width, max (columns >0) (term/pager) */
+	int	  fragment; /* only show body fragment (html) */
+	int	  manpath; /* show manpath (term) */
+	int	  noval; /* don't validate (tree) */
+	int	  synopsisonly; /* synopsis section only (term) */
+	int	  tag_found; /* whether "tag" was found */
+	int	  toc; /* output table of contents (html) */
+	int	  links; /* output OSC8 links (term) */
+	int	  pagernomarginalia; /* no marginalia (pager) */
 };
 
 struct	manconf {

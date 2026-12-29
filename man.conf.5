@@ -147,7 +147,9 @@ These directives are overridden by the
 command line options of the same names.
 For details, see the
 .Xr mandoc 1
-manual.
+manual or
+.Xr mandoc-pager 7
+for pager-specific attributes.
 The
 .Cm terminal
 alias stands for
@@ -162,24 +164,25 @@ stands for
 and
 .Cm pdf .
 .Pp
-.Bl -column colourmode integer "terminal, html, pspdf" -compact
+.Bl -column pager-nomarginalia integer "terminal, html, pspdf" -compact
 .It Ar option   Ta Ar value Ta used by Fl T Ta purpose
 .It Ta Ta Ta
-.It Ic colours    Ta string   Ta Cm terminal Ta colour assignments
-.It Ic colourmode Ta string   Ta Cm terminal Ta colour encoding mode
-.It Ic encoding   Ta string   Ta Cm terminal Ta escape style
-.It Ic fragment   Ta none     Ta Cm html Ta print only body
-.It Ic includes   Ta string   Ta Cm html Ta path to header files
-.It Ic indent     Ta integer  Ta Cm terminal Ta left margin
-.It Ic man        Ta string   Ta Cm html Ta path for \&Xr links
-.It Ic manpath    Ta none     Ta Cm terminal , html , pspdf Ta show manpaths in output
-.It Ic links      Ta string   Ta Cm terminal Ta OSC8 links
-.It Ic paper      Ta string   Ta Cm pspdf Ta paper size
-.It Ic style      Ta string   Ta Cm html Ta CSS file
-.It Ic toc        Ta none     Ta Cm html Ta print table of contents
-.It Ic width      Ta string   Ta Cm terminal Ta right margin
-.It Ic pagerhead  Ta string   Ta Cm terminal Ta internal pager header
-.It Ic pagerfoot  Ta string   Ta Cm terminal Ta internal pager footer
+.It Ic colours            Ta string   Ta Cm terminal Ta colour assignments
+.It Ic colourmode         Ta string   Ta Cm terminal Ta colour encoding mode
+.It Ic encoding           Ta string   Ta Cm terminal Ta escape style
+.It Ic fragment           Ta none     Ta Cm html Ta print only body
+.It Ic includes           Ta string   Ta Cm html Ta path to header files
+.It Ic indent             Ta integer  Ta Cm terminal Ta left margin
+.It Ic man                Ta string   Ta Cm html Ta path for \&Xr links
+.It Ic manpath            Ta none     Ta Cm terminal , html , pspdf Ta show manpaths in output
+.It Ic links              Ta string   Ta Cm terminal Ta OSC8 links
+.It Ic paper              Ta string   Ta Cm pspdf Ta paper size
+.It Ic style              Ta string   Ta Cm html Ta CSS file
+.It Ic toc                Ta none     Ta Cm html Ta print table of contents
+.It Ic width              Ta string   Ta Cm terminal Ta right margin
+.It Ic pager-head         Ta string   Ta Cm terminal Ta internal pager header
+.It Ic pager-foot         Ta string   Ta Cm terminal Ta internal pager footer
+.It Ic pager-nomarginalia Ta string   Ta Cm terminal Ta internal pager marginalia
 .El
 .El
 .Sh FILES

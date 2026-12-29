@@ -151,13 +151,19 @@ Quit, not restoring to original screen buffer.
 The pager is configured by the
 .Xr man.conf 5
 .Ic width ,
-.Ic pagerhead ,
+.Ic pager-head ,
+.Ic pager-foot ,
 and
-.Ic pagerfoot
-strings, which govern the width and what's displayed in the header or
-footer, respectively.
-The latter two accept a format string that may contain the following
-special strings filled in by the pager:
+.Ic pager-nomarginalia
+attributes.
+These respectively govern the width, what's displayed in the header or
+footer, and whether the manpage marginalia are printed.
+The
+.Ic pager-head
+and
+.Ic pager-foot
+accept a format string that may contain the following special strings
+filled in by the pager:
 .Bl -tag -width Ds -offset indent
 .It Li $manpage-msec
 Current manpage manual section.

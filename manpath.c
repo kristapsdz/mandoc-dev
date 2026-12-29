@@ -77,6 +77,7 @@ enum  manconftok {
 	MANCONF_TOKEN_noval,
 	MANCONF_TOKEN_toc,
 	MANCONF_TOKEN_links,
+	MANCONF_TOKEN_pagernomarginalia,
 	MANCONF_TOKEN__MAX
 };
 
@@ -571,8 +572,8 @@ manconf_output(struct manoutput *conf, const char *cp, int fromfile)
 		{ "style",		MANCONF_TOKEN_style },
 		{ "indent",		MANCONF_TOKEN_indent },
 		{ "width",		MANCONF_TOKEN_width },
-		{ "pagerhead",		MANCONF_TOKEN_pagerhead },
-		{ "pagerfoot",		MANCONF_TOKEN_pagerfoot },
+		{ "pager-head",		MANCONF_TOKEN_pagerhead },
+		{ "pager-foot",		MANCONF_TOKEN_pagerfoot },
 		{ "outfilename",	MANCONF_TOKEN_outfilename },
 		{ "tagfilename",        MANCONF_TOKEN_tagfilename },
 		{ "colours",		MANCONF_TOKEN_colours },
@@ -586,6 +587,7 @@ manconf_output(struct manoutput *conf, const char *cp, int fromfile)
 		{ "noval",		MANCONF_TOKEN_noval },
 		{ "toc",		MANCONF_TOKEN_toc },
 		{ "links",		MANCONF_TOKEN_links },
+		{ "pager-nomarginalia",	MANCONF_TOKEN_pagernomarginalia },
 		{ NULL,			MANCONF_TOKEN__MAX },
 	};                              
 	const char	*errstr;        
@@ -755,6 +757,9 @@ manconf_output(struct manoutput *conf, const char *cp, int fromfile)
 		return 0;
 	case MANCONF_TOKEN_links:
 		conf->links = 1;
+		return 0;
+	case MANCONF_TOKEN_pagernomarginalia:
+		conf->pagernomarginalia = 1;
 		return 0;
 	default:
 		mandoc_msg(MANDOCERR_BADARG_BAD, 0, 0, "-O %s", cp);
