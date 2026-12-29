@@ -26,9 +26,6 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
-#if HAVE_WCHAR
-#include <wchar.h>
-#endif
 
 #include "mandoc_aux.h"
 #include "mandoc.h"
@@ -307,7 +304,7 @@ static void
 md_node(struct md *md, struct roff_node *n)
 {
 	const struct md_act	*act;
-	int			 cond, process_children, saveflags;
+	int			 cond, process_children;
 
 	if (n->type == ROFFT_COMMENT || n->flags & NODE_NOPRT)
 		return;
